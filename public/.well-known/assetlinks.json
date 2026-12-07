@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "id.derma.dsipurchase.measure",
+      "sha256_cert_fingerprints": [
+        "C8:0E:77:2A:FA:33:68:2F:FA:89:ED:16:3A:88:8A:CE:7A:E6:99:33:F4:3B:B4:67:EC:6E:7B:3B:4A:3D:07:9C"
+      ]
+    }
+  }
+]

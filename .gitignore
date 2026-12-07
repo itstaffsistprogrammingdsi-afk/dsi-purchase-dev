@@ -1,0 +1,47 @@
+# Dependencies and AdonisJS build
+node_modules
+build
+tmp
+.adonisjs
+*.tsbuildinfo
+
+# Secrets
+.env
+.env.local
+.env.production.local
+.env.development.local
+
+# Runtime data and generated reports
+uploads
+output
+storage
+
+# Android TWA build output and signing material
+apk/android-keystore
+apk/twa/.gradle
+apk/twa/app/build
+apk/twa/build
+apk/twa/app-release-unsigned-aligned.apk
+apk/twa/app-release-signed.apk
+apk/twa/app-release-signed.apk.idsig
+apk/twa/app-release-bundle.aab
+apk/twa/local.properties
+
+# Frontend assets compiled code
+public/assets
+
+# Build tools specific
+npm-debug.log
+yarn-error.log
+
+# Editors specific
+.fleet
+.idea
+.vscode
+
+# Platform specific
+.DS_Store
+
+commits-bulan-ini.md
+
+database/import/*

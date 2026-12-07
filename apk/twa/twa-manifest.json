@@ -1,0 +1,51 @@
+{
+  "packageId": "id.derma.dsipurchase.measure",
+  "host": "delivered-bryan-flooring-explained.trycloudflare.com",
+  "name": "DSI Ukur Barang",
+  "launcherName": "DSI Ukur",
+  "display": "standalone",
+  "themeColor": "#513756",
+  "themeColorDark": "#000000",
+  "navigationColor": "#000000",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#F6F3F6",
+  "enableNotifications": false,
+  "startUrl": "/purchasing/ukur",
+  "iconUrl": "https://delivered-bryan-flooring-explained.trycloudflare.com/android-chrome-512x512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "/var/www/dsi-purchase-dev/apk/android-keystore",
+    "alias": "dsi"
+  },
+  "appVersionName": "1",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "unknown",
+  "webManifestUrl": "https://delivered-bryan-flooring-explained.trycloudflare.com/measure.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://delivered-bryan-flooring-explained.trycloudflare.com/purchasing/ukur",
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fingerprints": [
+    {
+      "name": "DSI Development",
+      "value": "C8:0E:77:2A:FA:33:68:2F:FA:89:ED:16:3A:88:8A:CE:7A:E6:99:33:F4:3B:B4:67:EC:6E:7B:3B:4A:3D:07:9C"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "launchHandlerClientMode": "",
+  "displayOverride": [],
+  "appVersion": "1"
+}
