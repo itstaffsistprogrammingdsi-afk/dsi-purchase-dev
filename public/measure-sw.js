@@ -1,6 +1,6 @@
-const CACHE = 'dsi-measure-shell-v3'
+const CACHE = 'dsi-measure-shell-v4'
 const SHELL = '/purchasing/ukur'
-const ASSET_PREFIXES = ['/assets/', '/build/', '/@vite/', '/@react-refresh', '/inertia/', '/node_modules/', '/@id/']
+const ASSET_PREFIXES = ['/assets/', '/build/']
 
 function isAsset(pathname) {
   return ASSET_PREFIXES.some((prefix) => pathname.startsWith(prefix))

@@ -34,6 +34,24 @@ import './measure.css'
 
 const root = document.getElementById('measure-root')!
 const ownerId = root.dataset.userId!
+
+if (!import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker
+    .getRegistrations()
+    .then((registrations) =>
+      Promise.all(registrations.map((registration) => registration.unregister()))
+    )
+    .catch(() => undefined)
+  caches
+    .keys()
+    .then((keys) =>
+      Promise.all(
+        keys.filter((key) => key.startsWith('dsi-measure-shell-')).map((key) => caches.delete(key))
+      )
+    )
+    .catch(() => undefined)
+}
+
 const sides: { id: Side; label: string }[] = [
   { id: 'front', label: 'Depan' },
   { id: 'back', label: 'Belakang' },
@@ -164,7 +182,7 @@ function App() {
     reload().catch(() =>
       setMessage('Penyimpanan lokal tidak tersedia. Periksa mode privat atau pengaturan browser.')
     )
-    if ('serviceWorker' in navigator && window.isSecureContext) {
+    if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext) {
       navigator.serviceWorker
         .register('/measure-sw.js')
         .then(async () => {
