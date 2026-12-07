@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Buka spike ukur di HP</title>
+    <style>
+      :root { color-scheme: light; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #f4f1f5;
+        color: #232025;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      main {
+        width: min(92vw, 440px);
+        background: #fff;
+        border: 1px solid #ddd6df;
+        border-radius: 14px;
+        padding: 24px;
+        text-align: center;
+      }
+      h1 { margin: 0 0 6px; font-size: 22px; }
+      p { margin: 8px 0; color: #6f6874; }
+      img {
+        width: min(100%, 320px);
+        height: auto;
+        display: block;
+        margin: 18px auto 12px;
+        border: 1px solid #eee8f0;
+        border-radius: 10px;
+      }
+      code {
+        display: inline-block;
+        margin-top: 6px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        background: #f7f3f8;
+        color: #533455;
+        font-size: 13px;
+        word-break: break-all;
+      }
+      .note { font-size: 12px; margin-top: 14px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Buka spike di HP</h1>
+      <p>Scan QR ini dengan kamera HP.</p>
+      <img src="qr.png" alt="QR code menuju spike ukur manual" width="320" height="320" />
+      <code>https://purchase.techfiqs.com/</code>
+      <p class="note">
+        HTTPS diperlukan agar kamera HP bisa dipakai. Jika domain baru dipasang, tunggu
+        propagasi DNS sebelum membuka halaman ini.
+      </p>
+    </main>
+  </body>
+</html>

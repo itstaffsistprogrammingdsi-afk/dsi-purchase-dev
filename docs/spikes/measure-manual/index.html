@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spike - Ukur manual dengan acuan</title>
+    <style>
+      :root {
+        --ink: #232025;
+        --muted: #6f6874;
+        --line: #ddd6df;
+        --panel: #ffffff;
+        --canvas: #f4f1f5;
+        --brand: #533455;
+        --ref: #2f6fb0;
+        --item: #b45309;
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        padding: 20px 24px 14px;
+        max-width: 1280px;
+        margin: 0 auto;
+      }
+      .eyebrow {
+        margin: 0 0 4px;
+        color: var(--brand);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      h1 { margin: 0; font-size: 22px; line-height: 1.25; }
+      .lede { margin: 6px 0 0; color: var(--muted); max-width: 680px; }
+      .badge {
+        flex: none;
+        border: 1px solid #d7c7d8;
+        background: #fff;
+        color: var(--brand);
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 360px minmax(0, 1fr);
+        gap: 20px;
+        align-items: start;
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 0 24px 28px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px;
+      }
+      .panel + .panel { margin-top: 14px; }
+      label { display: block; font-weight: 600; margin-bottom: 6px; }
+      select, input[type='text'], input[type='number'] {
+        width: 100%;
+        border: 1px solid #cfc7d2;
+        border-radius: 6px;
+        background: #fff;
+        color: var(--ink);
+        padding: 8px 10px;
+        font: inherit;
+      }
+      select:focus, input:focus { outline: 2px solid #c9a9cc; outline-offset: 1px; }
+      .field { margin-bottom: 14px; }
+      .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      fieldset {
+        border: 0;
+        border-top: 1px solid var(--line);
+        margin: 14px 0;
+        padding: 12px 0 0;
+      }
+      legend { font-weight: 700; padding: 0 6px 0 0; }
+      .radio { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; margin-bottom: 6px; }
+      .radio input { margin-top: 3px; }
+      .hint {
+        margin: 12px 0 0;
+        padding: 10px 12px;
+        border-radius: 6px;
+        background: #f7f3f8;
+        border: 1px solid #e6dce8;
+        color: var(--brand);
+        font-weight: 600;
+      }
+      .result {
+        margin-top: 12px;
+        padding: 12px;
+        border-radius: 8px;
+        background: #fbfaf7;
+        border: 1px solid #e7dfd4;
+      }
+      .result-label { display: block; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+      .result strong { display: block; font-size: 26px; line-height: 1.2; margin: 2px 0; }
+      .result small { color: var(--muted); display: block; }
+      .result.error { background: #fff4f2; border-color: #f0c8c0; }
+      .result.error strong { color: #a8321c; font-size: 15px; }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      button.primary, .camera-actions .primary {
+        background: var(--brand);
+        border-color: var(--brand);
+        color: #fff;
+      }
+      button.primary:hover, .camera-actions .primary:hover {
+        background: #422943;
+        border-color: #422943;
+      }
+      .camera-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: grid;
+        place-items: center;
+        padding: 16px;
+        background: rgba(20, 16, 22, 0.84);
+      }
+      .camera-box {
+        position: relative;
+        width: min(100%, 760px);
+        overflow: hidden;
+        border-radius: 12px;
+        background: #000;
+      }
+      .camera-box video {
+        display: block;
+        width: 100%;
+        max-height: 70vh;
+        object-fit: contain;
+        background: #000;
+      }
+      .camera-guide {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.5);
+        color: #fff;
+        font-size: 12px;
+      }
+      .camera-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 10px;
+        background: #1b171d;
+      }
+      .camera-actions button {
+        background: #2a242d;
+        border-color: #4b4250;
+        color: #fff;
+      }
+      .camera-error {
+        margin: 0;
+        padding: 0 12px 12px;
+        background: #1b171d;
+        color: #ffb4a8;
+        font-size: 12px;
+      }
+      button, .upload {
+        appearance: none;
+        border: 1px solid #cfc7d2;
+        background: #fff;
+        color: var(--ink);
+        border-radius: 6px;
+        padding: 8px 11px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover, .upload:hover { border-color: #a58ea7; background: #faf7fb; }
+      button:disabled { opacity: 0.45; cursor: not-allowed; }
+      .upload { position: relative; overflow: hidden; }
+      .upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+      .note { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+      .legend { display: flex; gap: 14px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+      .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+      .dot.ref { background: var(--ref); }
+      .dot.item { background: var(--item); }
+      .stage-wrap { min-width: 0; }
+      .stage {
+        position: relative;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        touch-action: none;
+        cursor: crosshair;
+        user-select: none;
+      }
+      .stage img { display: block; width: 100%; height: auto; pointer-events: none; }
+      .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+      .stage-caption { margin: 8px 2px 0; color: var(--muted); font-size: 12px; }
+      @media (max-width: 900px) {
+        header { padding: 16px; }
+        main { grid-template-columns: 1fr; padding: 0 16px 24px; }
+        .panel { order: 2; }
+        .stage-wrap { order: 1; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <p class="eyebrow">Spike / prototipe sekali pakai</p>
+        <h1>Ukur manual dengan objek acuan</h1>
+        <p class="lede">
+          Tandai 4 sudut acuan (mis. kartu ATM), lalu 2 titik barang. Sistem mengoreksi
+          perspektif foto dan menghitung ukuran sebenarnya. Coba juga mode 2 titik untuk
+          membandingkan hasilnya.
+        </p>
+      </div>
+      <span class="badge">Bukan produksi</span>
+    </header>
+
+    <main>
+      <div>
+        <section class="panel">
+          <div class="field">
+            <label for="reference">Objek acuan</label>
+            <select id="reference">
+              <option value="atm">Kartu ATM / KTP - 85,6 x 54 mm</option>
+              <option value="namecard">Kartu nama - 90 x 55 mm</option>
+              <option value="a4">Kertas A4 - 210 x 297 mm</option>
+              <option value="custom">Ukuran custom</option>
+            </select>
+          </div>
+
+          <div class="field two" id="customFields" hidden>
+            <div>
+              <label for="customWidth">Sisi 1 (mm)</label>
+              <input id="customWidth" type="number" min="1" step="0.1" value="100" />
+            </div>
+            <div>
+              <label for="customHeight">Sisi 2 (mm)</label>
+              <input id="customHeight" type="number" min="1" step="0.1" value="60" />
+            </div>
+          </div>
+
+          <fieldset>
+            <legend>Mode penandaan</legend>
+            <label class="radio">
+              <input type="radio" name="mode" value="corners" checked />
+              <span><b>4 sudut</b> - akurat, perspektif dikoreksi</span>
+            </label>
+            <label class="radio">
+              <input type="radio" name="mode" value="points" />
+              <span><b>2 titik</b> - cepat, hanya perbandingan skala</span>
+            </label>
+          </fieldset>
+
+          <div class="field" id="dimensionField" hidden>
+            <label for="dimension">Sisi acuan yang ditandai</label>
+            <select id="dimension"></select>
+          </div>
+
+          <div class="hint" id="hint">Tap sudut acuan 1 dari 4, mulai kiri atas searah jarum jam.</div>
+
+          <div class="result" id="result">
+            <span class="result-label">Hasil ukur</span>
+            <strong id="resultValue">-</strong>
+            <small id="resultNote">Belum ada hasil.</small>
+          </div>
+
+          <div class="actions">
+            <button id="camera" class="primary">Ambil foto</button>
+            <label class="upload">
+              Pilih dari galeri
+              <input id="file" type="file" accept="image/*" capture="environment" />
+            </label>
+            <button id="undo" disabled>Undo titik</button>
+            <button id="reset">Reset</button>
+            <button id="sample">Pakai contoh</button>
+          </div>
+          <p class="note" id="cameraNotice" hidden></p>
+
+          <div class="legend">
+            <span><i class="dot ref"></i>Acuan</span>
+            <span><i class="dot item"></i>Barang</span>
+          </div>
+          <p class="note">
+            Akurasi tergantung foto: acuan dan barang harus di bidang yang sama, kamera
+            sedatar mungkin. Untuk tebal/tinggi 3D, ukur dari foto sisi yang sesuai.
+          </p>
+        </section>
+      </div>
+
+      <section class="stage-wrap">
+        <div class="stage" id="stage">
+          <img id="photo" src="sample.svg" alt="Contoh foto barang dengan kartu ATM" draggable="false" />
+          <svg id="overlay" preserveAspectRatio="none"></svg>
+        </div>
+        <p class="stage-caption">
+          Contoh foto: kartu ATM di kiri, paket di kanan. Anda juga bisa mengunggah foto sendiri.
+        </p>
+      </section>
+    </main>
+
+    <div class="camera-modal" id="cameraModal" hidden>
+      <div class="camera-box">
+        <video id="cameraVideo" playsinline autoplay muted></video>
+        <div class="camera-guide">
+          Letakkan acuan dan barang di bidang yang sama. Kamera sedatar mungkin.
+        </div>
+        <div class="camera-actions">
+          <button id="cameraSwitch">Ganti kamera</button>
+          <button id="cameraCancel">Batal</button>
+          <button id="cameraCapture" class="primary">Ambil foto</button>
+        </div>
+        <p class="camera-error" id="cameraError" hidden></p>
+      </div>
+    </div>
+
+    <script>
+      const references = {
+        atm: { label: 'Kartu ATM / KTP', width: 85.6, height: 53.98 },
+        namecard: { label: 'Kartu nama', width: 90, height: 55 },
+        a4: { label: 'Kertas A4', width: 210, height: 297 },
+        custom: { label: 'Custom', width: 100, height: 60 },
+      }
+
+      const stage = document.getElementById('stage')
+      const photo = document.getElementById('photo')
+      const overlay = document.getElementById('overlay')
+      const referenceSelect = document.getElementById('reference')
+      const customFields = document.getElementById('customFields')
+      const customWidth = document.getElementById('customWidth')
+      const customHeight = document.getElementById('customHeight')
+      const dimensionField = document.getElementById('dimensionField')
+      const dimensionSelect = document.getElementById('dimension')
+      const hint = document.getElementById('hint')
+      const result = document.getElementById('result')
+      const resultValue = document.getElementById('resultValue')
+      const resultNote = document.getElementById('resultNote')
+      const undo = document.getElementById('undo')
+      const reset = document.getElementById('reset')
+      const fileInput = document.getElementById('file')
+      const sample = document.getElementById('sample')
+      const cameraButton = document.getElementById('camera')
+      const cameraModal = document.getElementById('cameraModal')
+      const cameraVideo = document.getElementById('cameraVideo')
+      const cameraCapture = document.getElementById('cameraCapture')
+      const cameraCancel = document.getElementById('cameraCancel')
+      const cameraSwitch = document.getElementById('cameraSwitch')
+      const cameraError = document.getElementById('cameraError')
+      const cameraNotice = document.getElementById('cameraNotice')
+
+      let cameraStream = null
+      let facingMode = 'environment'
+      let objectUrl = null
+
+      const state = {
+        mode: 'corners',
+        points: [],
+        width: 1200,
+        height: 900,
+      }
+
+      function reference() {
+        if (referenceSelect.value === 'custom') {
+          return {
+            label: 'Custom',
+            width: positive(customWidth.value, 100),
+            height: positive(customHeight.value, 60),
+          }
+        }
+        return references[referenceSelect.value]
+      }
+
+      function positive(value, fallback) {
+        const number = Number(value)
+        return Number.isFinite(number) && number > 0 ? number : fallback
+      }
+
+      function setPhoto(source, isObjectUrl = false) {
+        if (objectUrl) {
+          URL.revokeObjectURL(objectUrl)
+          objectUrl = null
+        }
+        if (isObjectUrl) objectUrl = source
+        photo.src = source
+        state.points = []
+        photo.onload = () => {
+          state.width = photo.naturalWidth || 1200
+          state.height = photo.naturalHeight || 900
+          overlay.setAttribute('viewBox', `0 0 ${state.width} ${state.height}`)
+          render()
+        }
+        if (photo.complete) photo.onload()
+      }
+
+      function updateDimensions() {
+        const ref = reference()
+        dimensionField.hidden = state.mode !== 'points'
+        dimensionSelect.innerHTML = ''
+        const options = [
+          { value: 'width', label: `Sisi ${ref.width.toLocaleString('id-ID')} mm` },
+          { value: 'height', label: `Sisi ${ref.height.toLocaleString('id-ID')} mm` },
+        ]
+        for (const option of options) {
+          const element = document.createElement('option')
+          element.value = option.value
+          element.textContent = option.label
+          dimensionSelect.appendChild(element)
+        }
+        dimensionSelect.value = ref.width >= ref.height ? 'width' : 'height'
+        render()
+      }
+
+      function referencePoints() {
+        return state.mode === 'corners' ? state.points.slice(0, 4) : state.points.slice(0, 2)
+      }
+
+      function itemPoints() {
+        return state.mode === 'corners' ? state.points.slice(4, 6) : state.points.slice(2, 4)
+      }
+
+      function steps() {
+        if (state.mode === 'corners') {
+          return state.points.length < 4
+            ? `Tap sudut acuan ${state.points.length + 1} dari 4, mulai kiri atas searah jarum jam.`
+            : state.points.length < 6
+              ? `Tap ujung ukuran barang ${state.points.length - 3} dari 2.`
+              : 'Enam titik lengkap. Periksa hasil di panel.'
+        }
+        return state.points.length < 2
+          ? 'Tap dua ujung sisi acuan yang dipilih.'
+          : state.points.length < 4
+            ? `Tap dua ujung barang yang mau diukur.`
+            : 'Empat titik lengkap. Periksa hasil di panel.'
+      }
+
+      function distance(a, b) {
+        return Math.hypot(b.x - a.x, b.y - a.y)
+      }
+
+      function solve(matrix, values) {
+        const rows = matrix.map((row, index) => [...row, values[index]])
+        for (let column = 0; column < values.length; column++) {
+          let pivot = column
+          for (let row = column + 1; row < values.length; row++) {
+            if (Math.abs(rows[row][column]) > Math.abs(rows[pivot][column])) pivot = row
+          }
+          if (Math.abs(rows[pivot][column]) < 1e-10) throw new Error('Sudut acuan tidak valid')
+          ;[rows[column], rows[pivot]] = [rows[pivot], rows[column]]
+          const divisor = rows[column][column]
+          for (let index = column; index <= values.length; index++) rows[column][index] /= divisor
+          for (let row = 0; row < values.length; row++) {
+            if (row === column) continue
+            const factor = rows[row][column]
+            for (let index = column; index <= values.length; index++) {
+              rows[row][index] -= factor * rows[column][index]
+            }
+          }
+        }
+        return rows.map((row) => row[values.length])
+      }
+
+      function measureOnPlane(corners, start, end, widthMm, heightMm) {
+        const area =
+          corners.reduce((sum, point, index) => {
+            const next = corners[(index + 1) % 4]
+            return sum + point.x * next.y - next.x * point.y
+          }, 0) / 2
+        if (Math.abs(area) < 0.0001) throw new Error('Empat sudut acuan terlalu rapat')
+        const cross = corners.map((point, index) => {
+          const next = corners[(index + 1) % 4]
+          const following = corners[(index + 2) % 4]
+          return (
+            (next.x - point.x) * (following.y - next.y) -
+            (next.y - point.y) * (following.x - next.x)
+          )
+        })
+        if (cross.some((value) => Math.abs(value) < 1e-8 || Math.sign(value) !== Math.sign(cross[0]))) {
+          throw new Error('Urutan sudut harus searah dan tidak berpotongan')
+        }
+        const destinations = [
+          { x: 0, y: 0 },
+          { x: widthMm, y: 0 },
+          { x: widthMm, y: heightMm },
+          { x: 0, y: heightMm },
+        ]
+        const matrix = []
+        const values = []
+        corners.forEach((source, index) => {
+          const target = destinations[index]
+          matrix.push([source.x, source.y, 1, 0, 0, 0, -target.x * source.x, -target.x * source.y])
+          values.push(target.x)
+          matrix.push([0, 0, 0, source.x, source.y, 1, -target.y * source.x, -target.y * source.y])
+          values.push(target.y)
+        })
+        const h = solve(matrix, values)
+        const project = (point) => {
+          const denominator = h[6] * point.x + h[7] * point.y + 1
+          if (Math.abs(denominator) < 1e-8) throw new Error('Titik terlalu jauh dari bidang acuan')
+          return {
+            x: (h[0] * point.x + h[1] * point.y + h[2]) / denominator,
+            y: (h[3] * point.x + h[4] * point.y + h[5]) / denominator,
+          }
+        }
+        const a = project(start)
+        const b = project(end)
+        const result = Math.hypot(b.x - a.x, b.y - a.y)
+        if (!Number.isFinite(result) || result <= 0) throw new Error('Titik ukur tidak valid')
+        return result
+      }
+
+      function calculate() {
+        const ref = reference()
+        try {
+          if (state.mode === 'corners') {
+            if (state.points.length < 6) return null
+            const mm = measureOnPlane(
+              referencePoints(),
+              state.points[4],
+              state.points[5],
+              ref.width,
+              ref.height
+            )
+            return {
+              mm,
+              note: `4 sudut acuan + koreksi perspektif. Acuan ${ref.width} x ${ref.height} mm.`,
+            }
+          }
+          if (state.points.length < 4) return null
+          const refPx = distance(state.points[0], state.points[1])
+          const itemPx = distance(state.points[2], state.points[3])
+          if (refPx <= 0 || itemPx <= 0) throw new Error('Titik ukur tidak valid')
+          const refMm = dimensionSelect.value === 'height' ? ref.height : ref.width
+          const mm = (itemPx / refPx) * refMm
+          return {
+            mm,
+            note: `(${itemPx.toFixed(0)} px / ${refPx.toFixed(0)} px) x ${refMm} mm. Perbandingan skala langsung.`,
+          }
+        } catch (error) {
+          return { error: error.message }
+        }
+      }
+
+      function svgElement(name, attributes) {
+        const element = document.createElementNS('http://www.w3.org/2000/svg', name)
+        for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value))
+        return element
+      }
+
+      function render() {
+        const all = state.points
+        const refPoints = referencePoints()
+        const measuredPoints = itemPoints()
+        const marker = Math.max(9, Math.min(22, Math.min(state.width, state.height) * 0.018))
+        const stroke = Math.max(2, marker * 0.22)
+        overlay.innerHTML = ''
+        overlay.setAttribute('viewBox', `0 0 ${state.width} ${state.height}`)
+
+        if (refPoints.length >= 2) {
+          if (state.mode === 'corners' && refPoints.length === 4) {
+            overlay.appendChild(
+              svgElement('polygon', {
+                points: refPoints.map((point) => `${point.x},${point.y}`).join(' '),
+                fill: 'rgba(47,111,176,0.10)',
+                stroke: 'var(--ref)',
+                'stroke-width': stroke,
+              })
+            )
+          } else {
+            overlay.appendChild(
+              svgElement('polyline', {
+                points: refPoints.map((point) => `${point.x},${point.y}`).join(' '),
+                fill: 'none',
+                stroke: 'var(--ref)',
+                'stroke-width': stroke,
+                'stroke-dasharray': `${stroke * 2} ${stroke * 1.5}`,
+              })
+            )
+          }
+        }
+
+        if (measuredPoints.length === 2) {
+          overlay.appendChild(
+            svgElement('line', {
+              x1: measuredPoints[0].x,
+              y1: measuredPoints[0].y,
+              x2: measuredPoints[1].x,
+              y2: measuredPoints[1].y,
+              stroke: 'var(--item)',
+              'stroke-width': stroke,
+            })
+          )
+        }
+
+        all.forEach((point, index) => {
+          const isItem = state.mode === 'corners' ? index >= 4 : index >= 2
+          const color = isItem ? 'var(--item)' : 'var(--ref)'
+          overlay.appendChild(
+            svgElement('circle', {
+              cx: point.x,
+              cy: point.y,
+              r: marker,
+              fill: color,
+              stroke: '#fff',
+              'stroke-width': stroke * 0.8,
+            })
+          )
+          const text = svgElement('text', {
+            x: point.x,
+            y: point.y + marker * 0.34,
+            'text-anchor': 'middle',
+            fill: '#fff',
+            'font-family': 'Arial, sans-serif',
+            'font-size': marker * 0.95,
+            'font-weight': '700',
+          })
+          text.textContent = String(index + 1)
+          overlay.appendChild(text)
+        })
+
+        hint.textContent = steps()
+        undo.disabled = !state.points.length
+        const outcome = calculate()
+        result.classList.toggle('error', Boolean(outcome?.error))
+        if (outcome?.error) {
+          resultValue.textContent = outcome.error
+          resultNote.textContent = 'Perbaiki titik lalu coba lagi.'
+        } else if (outcome) {
+          const cm = outcome.mm / 10
+          resultValue.textContent = `${cm.toLocaleString('id-ID', { maximumFractionDigits: 2 })} cm`
+          resultNote.textContent = `${outcome.mm.toLocaleString('id-ID', { maximumFractionDigits: 1 })} mm - ${outcome.note}`
+        } else {
+          resultValue.textContent = '-'
+          resultNote.textContent =
+            state.mode === 'corners'
+              ? 'Tandai 4 sudut acuan + 2 titik barang.'
+              : 'Tandai 2 titik acuan + 2 titik barang.'
+        }
+      }
+
+      stage.addEventListener('pointerdown', (event) => {
+        if (event.button !== undefined && event.button !== 0) return
+        const rect = stage.getBoundingClientRect()
+        const x = ((event.clientX - rect.left) / rect.width) * state.width
+        const y = ((event.clientY - rect.top) / rect.height) * state.height
+        if (x < 0 || y < 0 || x > state.width || y > state.height) return
+        const max = state.mode === 'corners' ? 6 : 4
+        if (state.points.length >= max) return
+        state.points.push({ x, y })
+        render()
+      })
+
+      undo.addEventListener('click', () => {
+        state.points.pop()
+        render()
+      })
+
+      reset.addEventListener('click', () => {
+        state.points = []
+        render()
+      })
+
+      referenceSelect.addEventListener('change', () => {
+        customFields.hidden = referenceSelect.value !== 'custom'
+        state.points = []
+        updateDimensions()
+      })
+
+      customWidth.addEventListener('input', () => {
+        state.points = []
+        updateDimensions()
+      })
+
+      customHeight.addEventListener('input', () => {
+        state.points = []
+        updateDimensions()
+      })
+
+      for (const radio of document.querySelectorAll('input[name="mode"]')) {
+        radio.addEventListener('change', () => {
+          state.mode = radio.value
+          state.points = []
+          updateDimensions()
+        })
+      }
+
+      dimensionSelect.addEventListener('change', () => {
+        state.points = []
+        render()
+      })
+
+      function stopCamera() {
+        if (cameraStream) cameraStream.getTracks().forEach((track) => track.stop())
+        cameraStream = null
+        cameraVideo.srcObject = null
+        cameraModal.hidden = true
+        document.body.style.overflow = ''
+      }
+
+      async function openCamera() {
+        cameraError.hidden = true
+        cameraNotice.hidden = true
+        if (!navigator.mediaDevices?.getUserMedia) {
+          fileInput.click()
+          return
+        }
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: {
+              facingMode: { ideal: facingMode },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            },
+          })
+          cameraVideo.srcObject = cameraStream
+          cameraModal.hidden = false
+          document.body.style.overflow = 'hidden'
+          await cameraVideo.play()
+        } catch {
+          stopCamera()
+          cameraNotice.textContent =
+            'Kamera tidak bisa dibuka. Gunakan "Pilih dari galeri", atau izinkan kamera di browser.'
+          cameraNotice.hidden = false
+        }
+      }
+
+      function captureCamera() {
+        if (!cameraStream || !cameraVideo.videoWidth) return
+        const canvas = document.createElement('canvas')
+        canvas.width = cameraVideo.videoWidth
+        canvas.height = cameraVideo.videoHeight
+        const context = canvas.getContext('2d')
+        context.drawImage(cameraVideo, 0, 0)
+        const url = canvas.toDataURL('image/jpeg', 0.92)
+        stopCamera()
+        setPhoto(url)
+      }
+
+      cameraButton.addEventListener('click', openCamera)
+      cameraCancel.addEventListener('click', stopCamera)
+      cameraCapture.addEventListener('click', captureCamera)
+      cameraSwitch.addEventListener('click', async () => {
+        facingMode = facingMode === 'environment' ? 'user' : 'environment'
+        stopCamera()
+        await openCamera()
+      })
+      window.addEventListener('pagehide', stopCamera)
+
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files?.[0]
+        if (!file) return
+        const url = URL.createObjectURL(file)
+        setPhoto(url, true)
+        fileInput.value = ''
+      })
+
+      sample.addEventListener('click', () => {
+        setPhoto('sample.svg')
+      })
+
+      // Initialise
+      customFields.hidden = referenceSelect.value !== 'custom'
+      updateDimensions()
+      overlay.setAttribute('viewBox', `0 0 ${state.width} ${state.height}`)
+      if (photo.complete) {
+        state.width = photo.naturalWidth || 1200
+        state.height = photo.naturalHeight || 900
+        overlay.setAttribute('viewBox', `0 0 ${state.width} ${state.height}`)
+      }
+      render()
+    </script>
+  </body>
+</html>
