@@ -14,5 +14,6 @@ export default class PurchasingCaptureMeasurement extends BaseModel {
   @column() declare correctedMm: number | null
   @column() declare quality: string
 
-  @belongsTo(() => PurchasingCaptureItem) declare item: BelongsTo<typeof PurchasingCaptureItem>
+  @belongsTo(() => PurchasingCaptureItem, { foreignKey: 'itemId' })
+  declare item: BelongsTo<typeof PurchasingCaptureItem>
 }

@@ -19,7 +19,6 @@ export default class PurchasingCaptureItem extends BaseModel {
   @column() declare version: number
 
   @belongsTo(() => SupplierPurchase) declare supplierPurchase: BelongsTo<typeof SupplierPurchase>
-  @hasMany(() => PurchasingCaptureMeasurement) declare measurements: HasMany<
-    typeof PurchasingCaptureMeasurement
-  >
+  @hasMany(() => PurchasingCaptureMeasurement, { foreignKey: 'itemId' })
+  declare measurements: HasMany<typeof PurchasingCaptureMeasurement>
 }
