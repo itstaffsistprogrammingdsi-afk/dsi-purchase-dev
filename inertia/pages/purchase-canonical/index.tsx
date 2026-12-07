@@ -2,7 +2,7 @@ import type { SupplierPurchase } from '#types/model.type'
 import type { PaginatedResponse } from '#types/lucid.type'
 import { Head, router, usePage } from '@inertiajs/react'
 import { Button, Card, Empty, Pagination, Space, Table, Tag, Typography } from 'antd'
-import { Plus } from 'lucide-react'
+import { Plus, Ruler } from 'lucide-react'
 import { PageTitle } from '~/components/common/page_title'
 import useIsMobile from '~/hooks/use_is_mobile'
 import { AppLayout } from '../layout/app.layout'
@@ -57,14 +57,19 @@ export default function Page() {
           className="purchases-list-card"
           title="Daftar pembelian"
           extra={
-            <Button
-              className="purchases-create-button"
-              type="primary"
-              icon={<Plus size={16} />}
-              onClick={() => router.visit('/purchase-ai')}
-            >
-              Pembelian AI Baru
-            </Button>
+            <Space wrap>
+              <Button icon={<Ruler size={16} />} href="/purchasing/ukur">
+                Ukur Barang
+              </Button>
+              <Button
+                className="purchases-create-button"
+                type="primary"
+                icon={<Plus size={16} />}
+                onClick={() => router.visit('/purchase-ai')}
+              >
+                Pembelian AI Baru
+              </Button>
+            </Space>
           }
         >
           {useCompactLayout ? (

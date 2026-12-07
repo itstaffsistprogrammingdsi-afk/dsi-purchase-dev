@@ -1,333 +1,471 @@
-import { Space, Button, Popover, Tooltip } from 'antd'
+import { Menu } from 'antd'
+import type { MenuProps } from 'antd'
 import { router, usePage } from '@inertiajs/react'
 import type { SharedProps } from '@adonisjs/inertia/types'
 import type { ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import {
-  Boxes,
+  Archive,
   ArrowLeftRight,
+  BellRing,
+  BookOpenText,
+  Boxes,
+  ChartColumn,
+  ClipboardList,
+  Coins,
   Component,
   Database,
   Download,
+  FilePlus2,
   Grid2x2,
-  // House,
   IdCard,
+  ListChecks,
   MapPin,
-  Parentheses,
   PackageCheck,
+  Parentheses,
   Pyramid,
   QrCode,
-  ShoppingBasket,
-  Zap,
-  ClipboardList,
-  Sigma,
+  ScanBarcode,
   Send,
+  Sigma,
+  ShoppingBasket,
   Tags,
   Tally5,
   Truck,
   Ungroup,
   Users,
   Warehouse,
-  ScanBarcode,
-  ChartColumn,
-  Coins,
-  BellRing,
-  BookOpenText,
-  Sparkles,
-  Ruler,
+  Zap,
 } from 'lucide-react'
-import type { NavigationPermissionKey } from '#services/navigation_authorization'
+import type {
+  NavigationAuthorization,
+  NavigationPermissionKey,
+} from '#services/navigation_authorization'
 
-type MenuItem = {
+type MenuLink = {
   key: string
-  icon: ReactNode
   title: string
+  icon: ReactNode
   url: string
   permissionKey: NavigationPermissionKey
-  children?: MenuItem[]
 }
 
-export const menuItems: MenuItem[] = [
+type MenuParent = {
+  key: string
+  title: string
+  icon: ReactNode
+  children: MenuLink[]
+}
+
+type MenuEntry = MenuLink | MenuParent
+
+type MenuSection = {
+  title: string
+  items: MenuEntry[]
+}
+
+const menuSections: MenuSection[] = [
   {
-    key: 'docs',
-    icon: <BookOpenText />,
-    title: 'Dokumentasi',
-    url: '/docs',
-    permissionKey: 'docs',
-    // children: [
-    //   {
-    //     title: 'Warehouse Stock Value',
-    //     key: 'reporting/warehouse-stock-value',
-    //     icon: <Coins />,
-    //     url: '/reporting/warehouse-stock-value',
-    //     permissionKey: 'warehouseValue',
-    //   },
-    // ],
-  },
-  {
-    key: 'master',
-    icon: <Database />,
-    title: 'Master Data',
-    url: '/master',
-    permissionKey: 'master',
-    children: [
+    title: 'Pengadaan',
+    items: [
       {
-        title: 'Lokasi',
-        key: 'master/locations',
-        icon: <MapPin />,
-        url: '/master/locations',
-        permissionKey: 'master',
+        key: '/purchase-requests',
+        title: 'Purchase Request',
+        icon: <ClipboardList />,
+        url: '/purchase-requests',
+        permissionKey: 'purchaseRequests',
       },
       {
-        title: 'Produk',
-        key: 'master/products',
-        icon: <Boxes />,
-        url: '/master/products',
-        permissionKey: 'master',
-      },
-      {
-        title: 'Kategori Produk',
-        key: 'master/product-categories',
-        icon: <Grid2x2 />,
-        url: '/master/product-categories',
-        permissionKey: 'master',
-      },
-      {
-        title: 'Tipe Produk',
-        key: 'master/product-types',
-        icon: <Ungroup />,
-        url: '/master/product-types',
-        permissionKey: 'master',
-      },
-      {
-        title: 'Person',
-        key: 'master/persons',
-        icon: <Users />,
-        url: '/master/persons',
-        permissionKey: 'master',
-      },
-      {
-        title: 'Gudang',
-        key: 'master/warehouses',
-        icon: <Warehouse />,
-        url: '/master/warehouses',
-        permissionKey: 'master',
-      },
-      {
-        title: 'Satuan Produk',
-        key: 'master/product-units',
-        icon: <Tags />,
-        url: '/master/product-units',
-        permissionKey: 'master',
-      },
-      {
-        title: 'Divisi',
-        key: 'master/divisions',
-        icon: <Component />,
-        url: '/master/divisions',
-        permissionKey: 'master',
-      },
-      {
-        title: 'Supplier',
-        key: 'master/suppliers',
+        key: '/purchase-batches',
+        title: 'Keberangkatan',
         icon: <Truck />,
-        url: '/master/suppliers',
-        permissionKey: 'master',
+        url: '/purchase-batches',
+        permissionKey: 'purchaseBatches',
       },
       {
-        title: 'Kontak Supplier',
-        key: 'master/supplier-contacts',
-        icon: <IdCard />,
-        url: '/master/supplier-contacts',
-        permissionKey: 'master',
+        key: 'purchase',
+        title: 'Pembelian',
+        icon: <ShoppingBasket />,
+        children: [
+          {
+            key: '/purchase-ai/list',
+            title: 'Daftar Pembelian',
+            icon: <ListChecks />,
+            url: '/purchase-ai/list',
+            permissionKey: 'purchase',
+          },
+          {
+            key: '/purchase-ai',
+            title: 'Buat Pembelian',
+            icon: <FilePlus2 />,
+            url: '/purchase-ai',
+            permissionKey: 'purchaseAi',
+          },
+          {
+            key: '/purchase-simple',
+            title: 'Pembelian Cepat',
+            icon: <Zap />,
+            url: '/purchase-simple',
+            permissionKey: 'purchaseLegacy',
+          },
+          {
+            key: '/purchase',
+            title: 'Pembelian Lama',
+            icon: <Archive />,
+            url: '/purchase',
+            permissionKey: 'purchaseLegacy',
+          },
+        ],
       },
       {
-        title: 'Template Kalkulasi',
-        key: 'master/calculation-templates',
-        icon: <Pyramid />,
-        url: '/master/calculation-templates',
-        permissionKey: 'master',
-      },
-      {
-        title: 'Item Kalkulasi',
-        key: 'master/calculation-items',
-        icon: <Tally5 />,
-        url: '/master/calculation-items',
-        permissionKey: 'master',
-      },
-      {
-        title: 'Operand Kalkulasi',
-        key: 'master/calculation-operands',
-        icon: <Parentheses />,
-        url: '/master/calculation-operands',
-        permissionKey: 'master',
+        key: '/purchase-tracking',
+        title: 'Tracking Pembelian',
+        icon: <MapPin />,
+        url: '/purchase-tracking',
+        permissionKey: 'purchaseTracking',
       },
     ],
   },
   {
-    key: 'purchase-requests',
-    icon: <ClipboardList />,
-    url: '/purchase-requests',
-    title: 'Purchase Request',
-    permissionKey: 'purchaseRequests',
-  },
-  {
-    key: 'purchase-batches',
-    icon: <Truck />,
-    url: '/purchase-batches',
-    title: 'Keberangkatan',
-    permissionKey: 'purchaseBatches',
-  },
-  {
-    key: 'purchase',
-    icon: <ShoppingBasket />,
-    url: '/purchase-ai/list',
-    title: 'Pembelian',
-    permissionKey: 'purchase',
-  },
-  {
-    key: 'purchase-simple',
-    icon: <Zap />,
-    url: '/purchase-simple',
-    title: 'Pembelian Cepat',
-    permissionKey: 'purchaseLegacy',
-  },
-  {
-    key: 'purchase-ai',
-    icon: <Sparkles />,
-    url: '/purchase-ai',
-    title: 'Pembelian AI Baru',
-    permissionKey: 'purchaseAi',
-  },
-  {
-    key: 'purchase-measure',
-    icon: <Ruler />,
-    url: '/purchasing/ukur',
-    title: 'Ukur Barang',
-    permissionKey: 'purchaseMeasure',
-  },
-  {
-    key: 'purchase-legacy',
-    icon: <ShoppingBasket />,
-    url: '/purchase',
-    title: 'Pembelian Legacy (read-only)',
-    permissionKey: 'purchaseLegacy',
-  },
-  {
-    key: 'marking-codes',
-    icon: <QrCode />,
-    url: '/marking-codes',
-    title: 'Marking Code',
-    permissionKey: 'markingCodes',
-  },
-  {
-    key: 'purchase-tracking',
-    icon: <MapPin />,
-    url: '/purchase-tracking',
-    title: 'Tracking Pembelian',
-    permissionKey: 'purchaseTracking',
-  },
-  {
-    key: 'inbound',
-    icon: <Download />,
-    url: '/inbound',
-    title: 'Inbound',
-    permissionKey: 'inbound',
-  },
-  {
-    key: 'storage',
-    icon: <PackageCheck />,
-    url: '/storage',
-    title: 'Penyimpanan',
-    permissionKey: 'storage',
-  },
-  {
-    key: 'warehouses',
-    icon: <Warehouse />,
-    url: '/warehouses',
     title: 'Gudang',
-    permissionKey: 'warehouses',
-  },
-  {
-    key: 'stocks',
-    icon: <Boxes />,
-    url: '/stocks',
-    title: 'Stok',
-    permissionKey: 'stocks',
-  },
-  {
-    key: 'component-stocks',
-    icon: <Component />,
-    url: '/component-stocks',
-    title: 'Stok Komponen',
-    permissionKey: 'stocks',
-  },
-  {
-    key: 'outbound',
-    icon: <Send />,
-    url: '/outbound',
-    title: 'Outbound',
-    permissionKey: 'outbound',
-  },
-  {
-    key: 'stock-units',
-    icon: <ScanBarcode />,
-    url: '/stock-units',
-    title: 'Stock Unit',
-    permissionKey: 'stocks',
-  },
-  {
-    key: 'stock-movements',
-    icon: <ArrowLeftRight />,
-    url: '/stock-movements',
-    title: 'Stock Movement',
-    permissionKey: 'stockMovements',
-  },
-  {
-    key: 'reporting',
-    icon: <ChartColumn />,
-    title: 'Reporting',
-    url: '/reporting',
-    permissionKey: 'reports',
-    children: [
+    items: [
       {
-        title: 'Warehouse Stock Value',
-        key: 'reporting/warehouse-stock-value',
-        icon: <Coins />,
-        url: '/reporting/warehouse-stock-value',
-        permissionKey: 'warehouseValue',
+        key: '/inbound',
+        title: 'Inbound',
+        icon: <Download />,
+        url: '/inbound',
+        permissionKey: 'inbound',
       },
       {
-        title: 'Branch Monthly Spending',
-        key: 'reporting/branch-monthly-spending',
-        icon: <ChartColumn />,
-        url: '/reporting/branch-monthly-spending',
-        permissionKey: 'branchSpending',
+        key: '/storage',
+        title: 'Penyimpanan',
+        icon: <PackageCheck />,
+        url: '/storage',
+        permissionKey: 'storage',
       },
       {
-        title: 'Expiring Goods',
-        key: 'reporting/expiring-goods',
-        icon: <BellRing />,
-        url: '/reporting/expiring-goods',
-        permissionKey: 'expiringGoods',
+        key: '/outbound',
+        title: 'Outbound',
+        icon: <Send />,
+        url: '/outbound',
+        permissionKey: 'outbound',
+      },
+      {
+        key: '/warehouses',
+        title: 'Operasional Gudang',
+        icon: <Warehouse />,
+        url: '/warehouses',
+        permissionKey: 'warehouses',
       },
     ],
   },
-  // {
-  //   key: 'stock-transfers',
-  //   icon: <Send />,
-  //   url: '/stock-transfers',
-  //   title: 'Transfer Antar Gudang',
-  // },
   {
-    key: 'calculation-results',
-    icon: <Sigma />,
-    url: '/calculation-results',
-    title: 'Hasil Kalkulasi',
-    permissionKey: 'calculationResults',
+    title: 'Inventori',
+    items: [
+      {
+        key: '/stocks',
+        title: 'Stok',
+        icon: <Boxes />,
+        url: '/stocks',
+        permissionKey: 'stocks',
+      },
+      {
+        key: '/component-stocks',
+        title: 'Stok Komponen',
+        icon: <Component />,
+        url: '/component-stocks',
+        permissionKey: 'stocks',
+      },
+      {
+        key: '/stock-units',
+        title: 'Stock Unit',
+        icon: <ScanBarcode />,
+        url: '/stock-units',
+        permissionKey: 'stocks',
+      },
+      {
+        key: '/stock-movements',
+        title: 'Stock Movement',
+        icon: <ArrowLeftRight />,
+        url: '/stock-movements',
+        permissionKey: 'stockMovements',
+      },
+      {
+        key: '/marking-codes',
+        title: 'Marking Code',
+        icon: <QrCode />,
+        url: '/marking-codes',
+        permissionKey: 'markingCodes',
+      },
+      {
+        key: '/calculation-results',
+        title: 'Hasil Kalkulasi',
+        icon: <Sigma />,
+        url: '/calculation-results',
+        permissionKey: 'calculationResults',
+      },
+    ],
+  },
+  {
+    title: 'Laporan',
+    items: [
+      {
+        key: 'reporting',
+        title: 'Reporting',
+        icon: <ChartColumn />,
+        children: [
+          {
+            key: '/reporting/warehouse-stock-value',
+            title: 'Warehouse Stock Value',
+            icon: <Coins />,
+            url: '/reporting/warehouse-stock-value',
+            permissionKey: 'warehouseValue',
+          },
+          {
+            key: '/reporting/branch-monthly-spending',
+            title: 'Branch Monthly Spending',
+            icon: <ChartColumn />,
+            url: '/reporting/branch-monthly-spending',
+            permissionKey: 'branchSpending',
+          },
+          {
+            key: '/reporting/expiring-goods',
+            title: 'Expiring Goods',
+            icon: <BellRing />,
+            url: '/reporting/expiring-goods',
+            permissionKey: 'expiringGoods',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Master Data',
+    items: [
+      {
+        key: 'master',
+        title: 'Master Data',
+        icon: <Database />,
+        children: [
+          {
+            key: '/master/products',
+            title: 'Produk',
+            icon: <Boxes />,
+            url: '/master/products',
+            permissionKey: 'master',
+          },
+          {
+            key: '/master/product-categories',
+            title: 'Kategori Produk',
+            icon: <Grid2x2 />,
+            url: '/master/product-categories',
+            permissionKey: 'master',
+          },
+          {
+            key: '/master/product-types',
+            title: 'Tipe Produk',
+            icon: <Ungroup />,
+            url: '/master/product-types',
+            permissionKey: 'master',
+          },
+          {
+            key: '/master/product-units',
+            title: 'Satuan Produk',
+            icon: <Tags />,
+            url: '/master/product-units',
+            permissionKey: 'master',
+          },
+          {
+            key: '/master/locations',
+            title: 'Lokasi',
+            icon: <MapPin />,
+            url: '/master/locations',
+            permissionKey: 'master',
+          },
+          {
+            key: '/master/warehouses',
+            title: 'Data Gudang',
+            icon: <Warehouse />,
+            url: '/master/warehouses',
+            permissionKey: 'master',
+          },
+          {
+            key: '/master/persons',
+            title: 'Person',
+            icon: <Users />,
+            url: '/master/persons',
+            permissionKey: 'master',
+          },
+          {
+            key: '/master/divisions',
+            title: 'Divisi',
+            icon: <Component />,
+            url: '/master/divisions',
+            permissionKey: 'master',
+          },
+          {
+            key: '/master/suppliers',
+            title: 'Supplier',
+            icon: <Truck />,
+            url: '/master/suppliers',
+            permissionKey: 'master',
+          },
+          {
+            key: '/master/supplier-contacts',
+            title: 'Kontak Supplier',
+            icon: <IdCard />,
+            url: '/master/supplier-contacts',
+            permissionKey: 'master',
+          },
+          {
+            key: '/master/calculation-templates',
+            title: 'Template Kalkulasi',
+            icon: <Pyramid />,
+            url: '/master/calculation-templates',
+            permissionKey: 'master',
+          },
+          {
+            key: '/master/calculation-items',
+            title: 'Item Kalkulasi',
+            icon: <Tally5 />,
+            url: '/master/calculation-items',
+            permissionKey: 'master',
+          },
+          {
+            key: '/master/calculation-operands',
+            title: 'Operand Kalkulasi',
+            icon: <Parentheses />,
+            url: '/master/calculation-operands',
+            permissionKey: 'master',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Bantuan',
+    items: [
+      {
+        key: '/docs',
+        title: 'Dokumentasi',
+        icon: <BookOpenText />,
+        url: '/docs',
+        permissionKey: 'docs',
+      },
+    ],
   },
 ]
 
-export default function SideMenu() {
+const allLinkUrls = menuSections
+  .flatMap((section) => section.items)
+  .flatMap((entry) => ('children' in entry ? entry.children.map((child) => child.url) : [entry.url]))
+
+function matchesUrl(current: string, target: string) {
+  return current === target || current.startsWith(`${target}/`)
+}
+
+function activeUrlFor(current: string) {
+  return [...allLinkUrls]
+    .filter((target) => matchesUrl(current, target))
+    .sort((a, b) => b.length - a.length)[0]
+}
+
+function parentKeysFor(current: string) {
+  return menuSections.flatMap((section) =>
+    section.items.flatMap((entry) =>
+      'children' in entry && entry.children.some((child) => matchesUrl(current, child.url))
+        ? [entry.key]
+        : []
+    )
+  )
+}
+
+function buildMenuItems(navigation: NavigationAuthorization): NonNullable<MenuProps['items']> {
+  return menuSections.flatMap((section) => {
+    const children: NonNullable<MenuProps['items']> = []
+
+    for (const entry of section.items) {
+      if ('children' in entry) {
+        const visibleChildren = entry.children.filter((child) => navigation[child.permissionKey])
+
+        if (visibleChildren.length) {
+          children.push({
+            key: entry.key,
+            icon: entry.icon,
+            label: entry.title,
+            children: visibleChildren.map((child) => ({
+              key: child.url,
+              icon: child.icon,
+              label: child.title,
+            })),
+          })
+        }
+      } else if (navigation[entry.permissionKey]) {
+        children.push({
+          key: entry.url,
+          icon: entry.icon,
+          label: entry.title,
+        })
+      }
+    }
+
+    if (!children.length) return []
+
+    return [
+      {
+        type: 'group' as const,
+        key: `group-${section.title}`,
+        label: section.title,
+        children,
+      },
+    ]
+  })
+}
+
+function buildCollapsedMenuItems(
+  navigation: NavigationAuthorization
+): NonNullable<MenuProps['items']> {
+  return menuSections.flatMap((section) =>
+    section.items.flatMap((entry) => {
+      if ('children' in entry) {
+        const visibleChildren = entry.children.filter((child) => navigation[child.permissionKey])
+
+        if (!visibleChildren.length) return []
+
+        return [
+          {
+            key: entry.key,
+            icon: entry.icon,
+            label: entry.title,
+            children: visibleChildren.map((child) => ({
+              key: child.url,
+              icon: child.icon,
+              label: child.title,
+            })),
+          },
+        ]
+      }
+
+      if (!navigation[entry.permissionKey]) return []
+
+      return [
+        {
+          key: entry.url,
+          icon: entry.icon,
+          label: entry.title,
+        },
+      ]
+    })
+  )
+}
+
+type Props = {
+  collapsed?: boolean
+  drawer?: boolean
+  onNavigate?: () => void
+}
+
+export default function SideMenu({ collapsed = false, drawer = false, onNavigate }: Props) {
   const {
     url,
     props: {
@@ -335,76 +473,51 @@ export default function SideMenu() {
     },
   } = usePage<SharedProps>()
 
-  const isActive = (itemUrl: string) => {
-    if (itemUrl === '/') {
-      return url === '/'
-    }
+  const activeKey = activeUrlFor(url)
+  const [openKeys, setOpenKeys] = useState<string[]>(() => parentKeysFor(url))
 
-    return url === itemUrl || url.startsWith(itemUrl + '/')
+  useEffect(() => {
+    const next = parentKeysFor(url)
+    if (!next.length) return
+
+    setOpenKeys((previous) => [...new Set([...previous, ...next])])
+  }, [url])
+
+  const items = collapsed
+    ? buildCollapsedMenuItems(navigation as NavigationAuthorization)
+    : buildMenuItems(navigation as NavigationAuthorization)
+
+  const handleClick: MenuProps['onClick'] = ({ key }) => {
+    router.visit(key)
+    onNavigate?.()
   }
 
-  const visibleItems = menuItems
-    .map((item) => ({
-      ...item,
-      children: item.children?.filter((child) => navigation[child.permissionKey]),
-    }))
-    .filter(
-      (item) => navigation[item.permissionKey] && (!item.children || item.children.length > 0)
-    )
-
   return (
-    <Space
-      vertical
-      style={{ width: '100%', padding: '1rem 0', position: 'sticky', top: '4rem' }}
-      align="end"
+    <nav
+      aria-label="Navigasi utama"
+      style={
+        drawer
+          ? { padding: '0.5rem 0' }
+          : {
+              position: 'sticky',
+              top: '4rem',
+              maxHeight: 'calc(100vh - 4rem)',
+              overflowY: 'auto',
+              padding: '0.5rem 0',
+            }
+      }
     >
-      {visibleItems.map((item) => {
-        const active = isActive(item.url)
-
-        if (item.children) {
-          return (
-            <Popover
-              key={item.key}
-              trigger="click"
-              placement="right"
-              title={item.title}
-              content={
-                <Space wrap style={{ width: '14.5rem' }}>
-                  {item.children.map((d) => {
-                    const activeChild = isActive(d.url)
-
-                    return (
-                      <Tooltip key={d.key} title={d.title}>
-                        <Button
-                          size="large"
-                          icon={d.icon}
-                          type={activeChild ? 'primary' : 'default'}
-                          onClick={() => router.visit(d.url)}
-                        />
-                      </Tooltip>
-                    )
-                  })}
-                </Space>
-              }
-            >
-              <Tooltip title={item.title} placement="right">
-                <Button size="large" icon={item.icon} type={active ? 'primary' : 'default'} />
-              </Tooltip>
-            </Popover>
-          )
-        }
-
-        return (
-          <Tooltip key={item.key} title={item.title} placement="right">
-            <Button
-              size="large"
-              icon={item.icon}
-              type={active ? 'primary' : 'default'}
-              onClick={() => router.visit(item.url)}
-            />
-          </Tooltip>
-        )
-      })}
-    </Space>
+      <Menu
+        mode="inline"
+        inlineCollapsed={collapsed}
+        items={items}
+        selectedKeys={activeKey ? [activeKey] : []}
+        onClick={handleClick}
+        {...(collapsed
+          ? {}
+          : { openKeys, onOpenChange: (keys: string[]) => setOpenKeys(keys) })}
+        style={{ borderInlineEnd: 'none', background: 'transparent' }}
+      />
+    </nav>
   )
 }
