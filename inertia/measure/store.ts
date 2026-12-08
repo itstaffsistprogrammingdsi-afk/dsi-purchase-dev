@@ -6,7 +6,24 @@ export type Visit = {
   id: string
   ownerId: string
   name: string
+  supplierId: string | null
   supplierName: string
+  supplierAddress: string
+  supplierContact: string
+  supplierPhone: string
+  supplierCity: string
+  purchaseBatchId: string | null
+  batchNumber: string
+  supplierInvoiceNumber: string
+  invoiceDate: string
+  currency: string
+  exchangeRate: number | null
+  picName: string
+  region: string
+  warehouseId: string | null
+  warehouseName: string
+  divisionId: string | null
+  divisionName: string
   notes: string
   version: number
   dirty: boolean
@@ -24,6 +41,27 @@ export type CaptureItem = {
   notes: string
   categoryId: string | null
   productId: string | null
+  typeId: string | null
+  typeName: string
+  tradeName: string
+  description: string
+  unit: string
+  variantGroup: string
+  variantLabel: string
+  variantCode: string
+  lengthMm: number | null
+  widthMm: number | null
+  heightMm: number | null
+  diameterMm: number | null
+  currency: string
+  discount: number | null
+  mouldPrice: number | null
+  mouldQty: number | null
+  shippingCost: number | null
+  forwarder: string
+  reorderCode: string
+  verificationStatus: string
+  designLink: string
   qty: number
   pricePerUnit: number
   purchaseId: string | null
@@ -64,6 +102,7 @@ export type CaptureMeasurement = {
   measuredMm: number | null
   correctedMm: number | null
   quality: string
+  method: string
   version: number
   dirty: boolean
   syncState: SyncState
@@ -87,6 +126,16 @@ export type ReferenceObject = {
 
 export type CachedCategory = { id: string; ownerId: string; name: string }
 
+export type MasterKind = 'supplier' | 'batch' | 'warehouse' | 'division' | 'type' | 'unit'
+export type CachedMaster = {
+  id: string
+  refId: string
+  ownerId: string
+  kind: MasterKind
+  name: string
+  data: Record<string, unknown>
+}
+
 export type RecordName =
   | 'visits'
   | 'items'
@@ -94,6 +143,7 @@ export type RecordName =
   | 'measurements'
   | 'references'
   | 'categories'
+  | 'masters'
 export type LocalRecord =
   | Visit
   | CaptureItem
@@ -101,12 +151,13 @@ export type LocalRecord =
   | CaptureMeasurement
   | ReferenceObject
   | CachedCategory
+  | CachedMaster
 
 const databaseName = 'dsi-purchasing-measure-v1'
 
 export function openStore(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(databaseName, 2)
+    const request = indexedDB.open(databaseName, 3)
     request.onupgradeneeded = () => {
       const database = request.result
       for (const name of [
@@ -116,6 +167,7 @@ export function openStore(): Promise<IDBDatabase> {
         'measurements',
         'references',
         'categories',
+        'masters',
       ]) {
         if (!database.objectStoreNames.contains(name))
           database.createObjectStore(name, { keyPath: 'id' })
@@ -168,4 +220,27 @@ export async function remove(name: RecordName, id: string): Promise<void> {
       reject(tx.error)
     }
   })
+}
+
+export function localPhotoBytes(photos: CapturePhoto[]) {
+  return photos.reduce((total, photo) => total + (photo.blob?.size ?? 0), 0)
+}
+
+/**
+ * Drop the local blob only after the photo is confirmed on the server. The
+ * record and remote path stay so the item, export, and photo counter remain
+ * intact. This is the safe way to free device storage after a sync.
+ */
+export async function clearSyncedPhotoBlobs(ownerId: string) {
+  const photos = await all<CapturePhoto>('photos', ownerId)
+  let count = 0
+  let bytes = 0
+  for (const photo of photos) {
+    if (!photo.blob || photo.syncState !== 'synced' || !photo.remotePath) continue
+    bytes += photo.blob.size
+    const { blob: _blob, ...rest } = photo
+    await put('photos', rest)
+    count += 1
+  }
+  return { count, bytes }
 }

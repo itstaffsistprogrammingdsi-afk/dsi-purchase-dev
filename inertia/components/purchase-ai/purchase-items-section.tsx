@@ -1,6 +1,6 @@
 import type { AiPurchaseItem, PurchaseDetail } from '#types/model.type'
-import { Alert, Card, Image, List, Space } from 'antd'
-import { AddPurchaseItem } from './add-purchase-item'
+import { Alert, Button, Card, Image, List, Space } from 'antd'
+import { Ruler } from 'lucide-react'
 import { PurchaseItemCard } from './purchase-item-card'
 import type { PurchaseMutationCallback } from './purchase-ai-types'
 
@@ -12,16 +12,24 @@ type Props = {
   details: PurchaseDetail[]
   loading: boolean
   onSaved: PurchaseMutationCallback
+  onMeasure: () => void
 }
 
 export function PurchaseItemsSection(props: Props) {
-  const { purchaseId, workflowStatus, currency, items, details, loading, onSaved } = props
+  const { purchaseId, workflowStatus, currency, items, details, loading, onSaved, onMeasure } =
+    props
   const readonly = workflowStatus !== 'draft'
 
   return (
     <Card
       title="Produk yang dibeli"
-      extra={!readonly ? <AddPurchaseItem purchaseId={purchaseId} onSaved={onSaved} /> : null}
+      extra={
+        !readonly ? (
+          <Button icon={<Ruler size={16} />} onClick={onMeasure}>
+            Ukur Barang
+          </Button>
+        ) : null
+      }
     >
       <PurchaseItemsContent
         purchaseId={purchaseId}
@@ -36,7 +44,7 @@ export function PurchaseItemsSection(props: Props) {
   )
 }
 
-function PurchaseItemsContent(props: Omit<Props, 'workflowStatus'> & { readonly: boolean }) {
+function PurchaseItemsContent(props: Omit<Props, 'workflowStatus' | 'onMeasure'> & { readonly: boolean }) {
   const { purchaseId, currency, items, details, loading, readonly, onSaved } = props
   if (!items.length && details.length)
     return <LegacyPurchaseItems details={details} currency={currency} />
@@ -47,7 +55,7 @@ function PurchaseItemsContent(props: Omit<Props, 'workflowStatus'> & { readonly:
         type="info"
         showIcon
         title="Belum ada produk"
-        description="Tambahkan produk dan ambil foto front serta side dengan penggaris Joyko 30 cm terlihat."
+        description="Gunakan Ukur Barang untuk foto 6 sisi dan pengukuran barang."
       />
     )
   }

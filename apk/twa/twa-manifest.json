@@ -1,6 +1,6 @@
 {
   "packageId": "id.derma.dsipurchase.measure",
-  "host": "delivered-bryan-flooring-explained.trycloudflare.com",
+  "host": "dsi-purchase.103-42-244-197.sslip.io",
   "name": "DSI Ukur Barang",
   "launcherName": "DSI Ukur",
   "display": "standalone",
@@ -13,17 +13,17 @@
   "backgroundColor": "#F6F3F6",
   "enableNotifications": false,
   "startUrl": "/purchasing/ukur",
-  "iconUrl": "https://delivered-bryan-flooring-explained.trycloudflare.com/android-chrome-512x512.png",
+  "iconUrl": "https://dsi-purchase.103-42-244-197.sslip.io/android-chrome-512x512.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "/var/www/dsi-purchase-dev/apk/android-keystore",
     "alias": "dsi"
   },
-  "appVersionName": "1",
-  "appVersionCode": 1,
+  "appVersionName": "3",
+  "appVersionCode": 3,
   "shortcuts": [],
-  "generatorApp": "unknown",
-  "webManifestUrl": "https://delivered-bryan-flooring-explained.trycloudflare.com/measure.webmanifest",
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://dsi-purchase.103-42-244-197.sslip.io/measure.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
   "alphaDependencies": {
@@ -32,7 +32,7 @@
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
-  "fullScopeUrl": "https://delivered-bryan-flooring-explained.trycloudflare.com/purchasing/ukur",
+  "fullScopeUrl": "https://dsi-purchase.103-42-244-197.sslip.io/purchasing/ukur",
   "minSdkVersion": 24,
   "orientation": "portrait",
   "fingerprints": [
@@ -47,5 +47,5 @@
   "fileHandlers": [],
   "launchHandlerClientMode": "",
   "displayOverride": [],
-  "appVersion": "1"
+  "appVersion": "3"
 }

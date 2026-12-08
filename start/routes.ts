@@ -8,6 +8,8 @@
 */
 
 import type { HttpContext } from '@adonisjs/core/http'
+import app from '@adonisjs/core/services/app'
+import fs from 'node:fs/promises'
 
 const DashboardController = () => import('#controllers/dashboard_controller')
 const PurchasesController = () => import('#controllers/purchases_controller')
@@ -92,6 +94,18 @@ const PurchasingCaptureController = () => import('#controllers/purchasing_captur
 const PurchaseBatchesController = () => import('#controllers/purchase_batches_controller')
 const ComponentStocksController = () => import('#controllers/component_stocks_controller')
 const ComponentStockApiController = () => import('#controllers/api/component_stock_api_controller')
+
+router.get('/.well-known/assetlinks.json', async ({ response }) => {
+  const content = await fs.readFile(app.makePath('public/.well-known/assetlinks.json'), 'utf8')
+  response.header('Cache-Control', 'public, max-age=300')
+  return response.type('application/json').send(content)
+})
+
+router.get('/ukur-ar', async ({ response }) => {
+  const content = await fs.readFile(app.makePath('public/ukur-ar.html'), 'utf8')
+  response.header('Cache-Control', 'no-store')
+  return response.type('text/html').send(content)
+})
 
 router.get('/login', [AuthController, 'loginView'])
 router.post('/login', [AuthController, 'login'])
