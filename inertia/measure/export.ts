@@ -66,6 +66,8 @@ export const excelHeaders = [
   'TOTAL_AKHIR_GUDANG2',
 ] as const
 
+export const extraHeaders = ['VARIAN', 'WARNA', 'KODE_VARIAN'] as const
+
 const kindLabels: Record<string, string> = {
   length: 'Panjang',
   width: 'Lebar',
@@ -74,65 +76,139 @@ const kindLabels: Record<string, string> = {
   custom: 'Ukuran',
 }
 
-function dimension(itemId: string, kind: string, measurements: CaptureMeasurement[]) {
+function measurementMm(itemId: string, kind: string, measurements: CaptureMeasurement[]) {
   const result = measurements.find(
     (value) => value.itemId === itemId && value.kind === kind && value.quality !== 'needs_review'
   )
   const mm = result?.correctedMm ?? result?.measuredMm
-  return mm === null || mm === undefined ? null : mm / 10
+  return mm === null || mm === undefined ? null : Number(mm)
+}
+
+function itemMm(item: CaptureItem, kind: string, measurements: CaptureMeasurement[]) {
+  const direct = (item as unknown as Record<string, unknown>)[`${kind}Mm`]
+  if (direct !== null && direct !== undefined && Number.isFinite(Number(direct)))
+    return Number(direct)
+  return measurementMm(item.id, kind, measurements)
+}
+
+function cm(value: number | null) {
+  return value === null ? null : value / 10
+}
+
+function formatCm(value: number) {
+  return Number(value.toFixed(2)).toString().replace('.', ',')
+}
+
+function dimensionText(item: CaptureItem, measurements: CaptureMeasurement[]) {
+  const length = cm(itemMm(item, 'length', measurements))
+  const width = cm(itemMm(item, 'width', measurements))
+  const height = cm(itemMm(item, 'height', measurements))
+  const diameter = cm(itemMm(item, 'diameter', measurements))
+  if (length !== null && width !== null && height !== null)
+    return `${formatCm(length)} x ${formatCm(width)} x ${formatCm(height)}`
+  if (length !== null && width !== null) return `${formatCm(length)} x ${formatCm(width)}`
+  if (diameter !== null && length === null && width === null && height === null)
+    return `Ø ${formatCm(diameter)}`
+  return (
+    measurements
+      .filter((value) => value.itemId === item.id && value.quality !== 'needs_review')
+      .map(
+        (value) =>
+          `${value.label || kindLabels[value.kind] || value.kind}: ${(
+            (value.correctedMm ?? value.measuredMm ?? 0) / 10
+          ).toLocaleString('id-ID', { maximumFractionDigits: 2 })} cm`
+      )
+      .join('; ') || null
+  )
+}
+
+function cbm(item: CaptureItem, measurements: CaptureMeasurement[]) {
+  const length = cm(itemMm(item, 'length', measurements))
+  const width = cm(itemMm(item, 'width', measurements))
+  const height = cm(itemMm(item, 'height', measurements))
+  if (length === null || width === null || height === null) return null
+  return (length * width * height) / 1_000_000
 }
 
 export function makeWorkbook(
   visit: Visit,
   items: CaptureItem[],
   photos: CapturePhoto[],
-  measurements: CaptureMeasurement[]
+  measurements: CaptureMeasurement[],
+  categories: { id: string; name: string }[] = []
 ) {
+  const headers = [...excelHeaders, ...extraHeaders]
   const rows: (string | number | null)[][] = [
     ['PT. Derma Sembilan Indonesia'],
     ['Pembelian Barang Luar Negeri'],
     [],
     [],
     [],
-    [...excelHeaders],
+    headers,
   ]
   items
     .filter((item) => item.visitId === visit.id)
     .forEach((item, index) => {
-      const row: (string | number | null)[] = Array(excelHeaders.length).fill(null)
-      const length = dimension(item.id, 'length', measurements)
-      const width = dimension(item.id, 'width', measurements)
-      const height = dimension(item.id, 'height', measurements)
+      const row: (string | number | null)[] = Array(headers.length).fill(null)
+      const qty = Number(item.qty ?? 0)
+      const price = Number(item.pricePerUnit ?? 0)
+      const mouldPrice = item.mouldPrice === null ? 0 : Number(item.mouldPrice ?? 0)
+      const mouldQty = item.mouldQty === null ? 0 : Number(item.mouldQty ?? 0)
+      const mouldTotal = mouldPrice * mouldQty
+      const discount = Number(item.discount ?? 0)
+      const shipping = Number(item.shippingCost ?? 0)
+      const categoryName = categories.find((category) => category.id === item.categoryId)?.name
       row[0] = index + 1
-      row[3] = item.code || null
+      row[1] = visit.picName || null
+      row[2] = visit.batchNumber || null
+      row[3] = item.code || item.variantCode || null
+      row[4] = visit.region || null
+      row[5] = visit.warehouseName || null
+      row[6] = visit.divisionName || null
+      row[7] = categoryName || null
+      row[8] = item.typeName || null
       row[9] = item.notes || null
+      row[10] = visit.supplierInvoiceNumber || null
+      row[11] = visit.supplierInvoiceNumber || null
+      row[12] = visit.invoiceDate || null
+      row[13] = item.tradeName || null
       row[14] = item.name
+      row[15] = item.verificationStatus || null
       row[16] =
         photos
           .filter((photo) => photo.itemId === item.id)
           .map((photo) => `${item.id}_${photo.side}.jpg`)
           .join('; ') || null
-      row[17] = item.notes || null
+      row[17] = item.description || item.notes || null
       row[18] = visit.supplierName || null
-      row[24] = item.qty
-      row[26] = item.pricePerUnit
-      row[27] = item.qty * item.pricePerUnit
-      row[33] = item.qty * item.pricePerUnit
-      row[40] = length && width && height ? (length * width * height) / 1_000_000 : null
-      row[49] = [length, width, height].every((value) => value !== null && value !== undefined)
-        ? [length, width, height].map((value) => String(value).replace('.', ',')).join(' x ')
-        : measurements
-            .filter((value) => value.itemId === item.id && value.quality !== 'needs_review')
-            .map(
-              (value) =>
-                `${value.label || kindLabels[value.kind] || value.kind}: ${((value.correctedMm ?? value.measuredMm ?? 0) / 10).toLocaleString('id-ID')} cm`
-            )
-            .join('; ') || null
+      row[19] = visit.supplierAddress || null
+      row[20] = visit.supplierPhone || null
+      row[21] = visit.supplierContact || null
+      row[22] = visit.supplierCity || null
+      row[23] = item.currency || visit.currency || null
+      row[24] = qty
+      row[25] = item.unit || null
+      row[26] = price
+      row[27] = qty * price
+      row[28] = item.mouldPrice ?? null
+      row[29] = item.mouldQty ?? null
+      row[30] = mouldTotal || null
+      row[31] = item.discount ?? null
+      row[32] = item.shippingCost ?? null
+      row[33] = Math.max(0, qty * price + mouldTotal + shipping - discount)
+      row[34] = item.forwarder || null
+      row[35] = item.designLink || null
+      row[40] = cbm(item, measurements)
+      row[42] = item.reorderCode || null
+      row[49] = dimensionText(item, measurements)
+      row[61] = item.variantGroup || null
+      row[62] = item.variantLabel || null
+      row[63] = item.variantCode || null
       rows.push(row)
     })
   const workbook = XLSX.utils.book_new()
   const sheet = XLSX.utils.aoa_to_sheet(rows)
-  sheet['!cols'] = excelHeaders.map((heading) => ({
+  sheet['!cols'] = headers.map((heading) => ({
     wch: Math.min(45, Math.max(12, heading.length + 2)),
   }))
   XLSX.utils.book_append_sheet(workbook, sheet, 'Sheet1')
@@ -143,9 +219,10 @@ export function downloadWorkbook(
   visit: Visit,
   items: CaptureItem[],
   photos: CapturePhoto[],
-  measurements: CaptureMeasurement[]
+  measurements: CaptureMeasurement[],
+  categories: { id: string; name: string }[] = []
 ) {
-  const workbook = makeWorkbook(visit, items, photos, measurements)
+  const workbook = makeWorkbook(visit, items, photos, measurements, categories)
   const data = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' })
   const url = URL.createObjectURL(
     new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })

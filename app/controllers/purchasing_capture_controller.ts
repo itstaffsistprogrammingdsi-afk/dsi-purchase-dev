@@ -32,6 +32,65 @@ function positive(value: unknown, fallback: number) {
   return number
 }
 
+function optionalText(value: unknown, limit: number) {
+  const result = text(value, limit)
+  return result || null
+}
+
+function optionalNumber(value: unknown) {
+  if (value === null || value === undefined || value === '') return null
+  const number = Number(value)
+  if (!Number.isFinite(number) || number < 0)
+    throw new Exception('Angka tidak valid', { status: 400 })
+  return number
+}
+
+function optionalInteger(value: unknown) {
+  if (value === null || value === undefined || value === '') return null
+  const number = Number(value)
+  if (!Number.isInteger(number) || number < 0)
+    throw new Exception('Angka bulat tidak valid', { status: 400 })
+  return number
+}
+
+function optionalDimension(value: unknown) {
+  const number = optionalNumber(value)
+  if (number !== null && number > 100_000)
+    throw new Exception('Ukuran terlalu besar', { status: 400 })
+  return number
+}
+
+function optionalDate(value: unknown) {
+  if (value === null || value === undefined || value === '') return null
+  const result = String(value).slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(result))
+    throw new Exception('Tanggal tidak valid', { status: 400 })
+  return result
+}
+
+function optionalId(value: unknown) {
+  if (value === null || value === undefined || value === '') return null
+  return requiredId(value)
+}
+
+function sameValue(current: unknown, next: unknown) {
+  const currentEmpty = current === null || current === undefined || current === ''
+  const nextEmpty = next === null || next === undefined || next === ''
+  if (currentEmpty || nextEmpty) return currentEmpty === nextEmpty
+  if (current instanceof Date || next instanceof Date) {
+    const format = (value: unknown) =>
+      value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10)
+    return format(current) === format(next)
+  }
+  if (typeof current === 'number' || typeof next === 'number')
+    return Number(current) === Number(next)
+  return String(current) === String(next)
+}
+
+function sameRow(current: Record<string, unknown>, payload: Record<string, unknown>) {
+  return Object.entries(payload).every(([key, value]) => sameValue(current[key], value))
+}
+
 function validPoint(point: unknown) {
   if (!point || typeof point !== 'object') return false
   const value = point as { x?: unknown; y?: unknown }
@@ -64,31 +123,71 @@ export default class PurchasingCaptureController {
     await bouncer.with(PurchasePolicy).authorize('view')
     const user = await auth.getUserOrFail()
     const userId = user.id
-    const [visits, items, photos, measurements, references, purchases, categories] =
-      await Promise.all([
-        db.from('purchasing_capture_visits').where('user_id', userId).orderBy('updated_at', 'desc'),
-        db
-          .from('purchasing_capture_items')
-          .join('purchasing_capture_visits as v', 'v.id', 'purchasing_capture_items.visit_id')
-          .where('v.user_id', userId)
-          .select('purchasing_capture_items.*'),
-        db
-          .from('purchasing_capture_photos')
-          .join('purchasing_capture_items as i', 'i.id', 'purchasing_capture_photos.item_id')
-          .join('purchasing_capture_visits as v', 'v.id', 'i.visit_id')
-          .where('v.user_id', userId)
-          .select('purchasing_capture_photos.*'),
-        db
-          .from('purchasing_capture_measurements')
-          .join('purchasing_capture_items as i', 'i.id', 'purchasing_capture_measurements.item_id')
-          .join('purchasing_capture_visits as v', 'v.id', 'i.visit_id')
-          .where('v.user_id', userId)
-          .select('purchasing_capture_measurements.*'),
-        db.from('purchasing_capture_references').where('user_id', userId),
-        SupplierPurchase.query().where('workflowStatus', 'draft').select('id', 'internalNumber'),
-        db.from('product_categories').select('id', 'name').orderBy('name', 'asc'),
-      ])
-    return { userId, visits, items, photos, measurements, references, purchases, categories }
+    const [
+      visits,
+      items,
+      photos,
+      measurements,
+      references,
+      purchases,
+      categories,
+      suppliers,
+      batches,
+      warehouses,
+      divisions,
+      types,
+      units,
+    ] = await Promise.all([
+      db.from('purchasing_capture_visits').where('user_id', userId).orderBy('updated_at', 'desc'),
+      db
+        .from('purchasing_capture_items')
+        .join('purchasing_capture_visits as v', 'v.id', 'purchasing_capture_items.visit_id')
+        .where('v.user_id', userId)
+        .select('purchasing_capture_items.*'),
+      db
+        .from('purchasing_capture_photos')
+        .join('purchasing_capture_items as i', 'i.id', 'purchasing_capture_photos.item_id')
+        .join('purchasing_capture_visits as v', 'v.id', 'i.visit_id')
+        .where('v.user_id', userId)
+        .select('purchasing_capture_photos.*'),
+      db
+        .from('purchasing_capture_measurements')
+        .join('purchasing_capture_items as i', 'i.id', 'purchasing_capture_measurements.item_id')
+        .join('purchasing_capture_visits as v', 'v.id', 'i.visit_id')
+        .where('v.user_id', userId)
+        .select('purchasing_capture_measurements.*'),
+      db.from('purchasing_capture_references').where('user_id', userId),
+      SupplierPurchase.query().where('workflowStatus', 'draft').select('id', 'internalNumber'),
+      db.from('product_categories').select('id', 'name').orderBy('name', 'asc'),
+      db
+        .from('suppliers')
+        .select('id', 'name', 'address', 'city', 'currency')
+        .orderBy('name', 'asc'),
+      db
+        .from('purchase_batches')
+        .select('id', 'batch_number', 'country', 'exchange_rate')
+        .orderBy('created_at', 'desc'),
+      db.from('warehouses').select('id', 'name').orderBy('name', 'asc'),
+      db.from('divisions').select('id', 'name').orderBy('name', 'asc'),
+      db.from('product_types').select('id', 'name').orderBy('name', 'asc'),
+      db.from('product_units').select('id', 'name').orderBy('name', 'asc'),
+    ])
+    return {
+      userId,
+      visits,
+      items,
+      photos,
+      measurements,
+      references,
+      purchases,
+      categories,
+      suppliers,
+      batches,
+      warehouses,
+      divisions,
+      types,
+      units,
+    }
   }
 
   async visit({ params, request, auth, response, bouncer }: HttpContext) {
@@ -102,13 +201,30 @@ export default class PurchasingCaptureController {
     if (current && current.user_id !== userId) return response.notFound()
     const supplierName = text(request.input('supplierName'), 200)
     const notes = text(request.input('notes'), 5000)
+    const payload = {
+      name,
+      supplier_id: optionalId(request.input('supplierId')),
+      supplier_name: supplierName,
+      supplier_address: optionalText(request.input('supplierAddress'), 500),
+      supplier_contact: optionalText(request.input('supplierContact'), 150),
+      supplier_phone: optionalText(request.input('supplierPhone'), 60),
+      supplier_city: optionalText(request.input('supplierCity'), 120),
+      purchase_batch_id: optionalId(request.input('purchaseBatchId')),
+      batch_number: optionalText(request.input('batchNumber'), 120),
+      supplier_invoice_number: optionalText(request.input('supplierInvoiceNumber'), 120),
+      invoice_date: optionalDate(request.input('invoiceDate')),
+      currency: optionalText(request.input('currency'), 8),
+      exchange_rate: optionalNumber(request.input('exchangeRate')),
+      pic_name: optionalText(request.input('picName'), 150),
+      region: optionalText(request.input('region'), 120),
+      warehouse_id: optionalId(request.input('warehouseId')),
+      warehouse_name: optionalText(request.input('warehouseName'), 150),
+      division_id: optionalId(request.input('divisionId')),
+      division_name: optionalText(request.input('divisionName'), 150),
+      notes,
+    }
     if (current && current.version !== Number(request.input('version'))) {
-      if (
-        current.name === name &&
-        (current.supplier_name ?? '') === supplierName &&
-        (current.notes ?? '') === notes
-      )
-        return current
+      if (sameRow(current, payload)) return current
       return response.conflict({ message: 'Sesi berubah di perangkat lain', current })
     }
     if (current) {
@@ -117,9 +233,7 @@ export default class PurchasingCaptureController {
         .where('id', id)
         .where('version', current.version)
         .update({
-          name,
-          supplier_name: supplierName,
-          notes,
+          ...payload,
           version: current.version + 1,
           updated_at: new Date(),
         })
@@ -132,9 +246,7 @@ export default class PurchasingCaptureController {
       await db.table('purchasing_capture_visits').insert({
         id,
         user_id: userId,
-        name,
-        supplier_name: supplierName,
-        notes,
+        ...payload,
         version: 1,
       })
     }
@@ -163,28 +275,58 @@ export default class PurchasingCaptureController {
     }
     const categoryId = request.input('categoryId') || null
     const productId = request.input('productId') || null
+    const typeId = optionalId(request.input('typeId'))
+    const purchaseId =
+      optionalId(request.input('purchaseId')) ?? current?.supplier_purchase_id ?? null
     if (categoryId && !(await db.from('product_categories').where('id', categoryId).first()))
       return response.badRequest({ message: 'Kategori tidak ditemukan' })
     if (productId && !(await db.from('products').where('id', productId).first()))
       return response.badRequest({ message: 'Produk tidak ditemukan' })
+    if (typeId && !(await db.from('product_types').where('id', typeId).first()))
+      return response.badRequest({ message: 'Tipe produk tidak ditemukan' })
+    if (purchaseId) {
+      const purchase = await SupplierPurchase.find(purchaseId)
+      if (!purchase) return response.badRequest({ message: 'Pembelian tidak ditemukan' })
+      if (purchase.workflowStatus !== 'draft')
+        return response.conflict({ message: 'Pembelian sudah masuk review' })
+      if (current?.supplier_purchase_id && current.supplier_purchase_id !== purchaseId)
+        return response.conflict({ message: 'Barang sudah tertaut ke pembelian lain' })
+    }
     const payload = {
+      supplier_purchase_id: purchaseId,
       name,
       code: text(request.input('code'), 120),
       notes: text(request.input('notes'), 5000),
       category_id: categoryId,
       product_id: productId,
+      type_id: typeId,
+      type_name: optionalText(request.input('typeName'), 150),
+      trade_name: optionalText(request.input('tradeName'), 250),
+      description: optionalText(request.input('description'), 5000),
+      unit: optionalText(request.input('unit'), 32),
+      variant_group: optionalText(request.input('variantGroup'), 250),
+      variant_label: optionalText(request.input('variantLabel'), 120),
+      variant_code: optionalText(request.input('variantCode'), 120),
+      length_mm: optionalDimension(request.input('lengthMm')),
+      width_mm: optionalDimension(request.input('widthMm')),
+      height_mm: optionalDimension(request.input('heightMm')),
+      diameter_mm: optionalDimension(request.input('diameterMm')),
+      currency: optionalText(request.input('currency'), 8),
+      discount: optionalNumber(request.input('discount')),
+      mould_price: optionalNumber(request.input('mouldPrice')),
+      mould_qty: optionalInteger(request.input('mouldQty')),
+      shipping_cost: optionalNumber(request.input('shippingCost')),
+      forwarder: optionalText(request.input('forwarder'), 150),
+      reorder_code: optionalText(request.input('reorderCode'), 120),
+      verification_status: optionalText(request.input('verificationStatus'), 32),
+      design_link: optionalText(request.input('designLink'), 2000),
       qty: positive(request.input('qty'), 1),
       price_per_unit: Number(request.input('pricePerUnit') ?? 0),
     }
     if (!Number.isFinite(payload.price_per_unit) || payload.price_per_unit < 0)
       return response.badRequest({ message: 'Harga tidak valid' })
     if (current && current.version !== Number(request.input('version'))) {
-      const identical = Object.entries(payload).every(([key, value]) =>
-        Number.isFinite(value) || typeof value === 'number'
-          ? Number(current[key]) === Number(value)
-          : (current[key] ?? null) === (value ?? null)
-      )
-      if (identical) return current
+      if (sameRow(current, payload)) return current
       return response.conflict({ message: 'Barang berubah di perangkat lain', current })
     }
     if (current) {
@@ -203,8 +345,7 @@ export default class PurchasingCaptureController {
         .table('purchasing_capture_items')
         .insert({ id, visit_id: visitId, ...payload, version: 1 })
     }
-    if (current?.supplier_purchase_id)
-      await SupplierPurchaseService.refreshDraftTotal(current.supplier_purchase_id)
+    if (purchaseId) await SupplierPurchaseService.refreshDraftTotal(purchaseId)
     return db.from('purchasing_capture_items').where('id', id).first()
   }
 
@@ -270,6 +411,7 @@ export default class PurchasingCaptureController {
       measured_mm: measured ?? null,
       corrected_mm: corrected ?? null,
       quality: text(request.input('quality'), 32) || 'manual',
+      method: text(request.input('method'), 32) || 'reference',
     }
     if (current && current.version !== Number(request.input('version'))) {
       const identical =
@@ -280,7 +422,8 @@ export default class PurchasingCaptureController {
         JSON.stringify(current.reference) === payload.reference &&
         Number(current.measured_mm ?? 0) === Number(payload.measured_mm ?? 0) &&
         Number(current.corrected_mm ?? 0) === Number(payload.corrected_mm ?? 0) &&
-        current.quality === payload.quality
+        current.quality === payload.quality &&
+        (current.method ?? 'reference') === payload.method
       if (identical) return current
       return response.conflict({ message: 'Ukuran berubah di perangkat lain', current })
     }

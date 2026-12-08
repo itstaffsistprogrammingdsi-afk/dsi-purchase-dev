@@ -3,7 +3,7 @@ import { router, usePage } from '@inertiajs/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Space } from 'antd'
 import { ArrowLeft, Ruler } from 'lucide-react'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { PageTitle } from '~/components/common/page_title'
 import axiosIns from '~/helpers/axios'
 import { CreatePurchaseForm } from './create-purchase-form'
@@ -15,6 +15,7 @@ import { PurchaseSummary } from './purchase-summary'
 import { PurchaseDestinations } from './purchase-destinations'
 import { calculatePurchaseTotal } from './purchase-ai-utils'
 import { PurchaseAdditionalInfo } from './purchase-additional-info'
+import { MeasureCaptureModal } from './measure-capture-modal'
 
 type PageProps = {
   purchase?: SupplierPurchase | null
@@ -36,6 +37,7 @@ function BackToPurchasesButton({ block = false }: { block?: boolean }) {
 export function PurchaseAiPage() {
   const { props } = usePage<PageProps>()
   const purchaseId = props.purchase?.id
+  const [measureOpen, setMeasureOpen] = useState(false)
   const queryClient = useQueryClient()
   const { data: purchase = props.purchase ?? null, isFetching } = useQuery({
     queryKey: ['purchase-ai', purchaseId],
@@ -74,7 +76,11 @@ export function PurchaseAiPage() {
         subtitle="Catat barang dari sesi ukur atau analisis AI, lalu review, bayar, dan finalisasi."
         extra={
           <Space wrap>
-            <Button href="/purchasing/ukur" icon={<Ruler size={17} />}>
+            <Button
+              icon={<Ruler size={17} />}
+              onClick={() => setMeasureOpen(true)}
+              disabled={purchase.workflowStatus !== 'draft'}
+            >
               Ukur barang
             </Button>
             <BackToPurchasesButton />
@@ -90,6 +96,7 @@ export function PurchaseAiPage() {
         details={details}
         loading={isFetching}
         onSaved={refresh}
+        onMeasure={() => setMeasureOpen(true)}
       />
       {(purchase.captureItems?.length ?? 0) > 0 && (
         <section
@@ -153,6 +160,12 @@ export function PurchaseAiPage() {
         <PurchaseDestinations purchaseId={purchase.id} details={details} onSaved={refresh} />
       )}
       <BackToPurchasesButton block />
+      <MeasureCaptureModal
+        open={measureOpen}
+        purchase={purchase}
+        onClose={() => setMeasureOpen(false)}
+        onDone={refresh}
+      />
     </Space>
   )
 }

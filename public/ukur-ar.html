@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#513756" />
+    <title>Ukur AR (Beta) | DSI Purchase</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --ink: #27212b;
+        --muted: #756b77;
+        --purple: #513756;
+        --purple-soft: #f3eaf3;
+        --line: #e4dae5;
+        --good: #1f7a45;
+        --warn: #9a5b00;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: #120d14; }
+      body { overflow: hidden; color: var(--ink); }
+      #camerafeed { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #120d14; }
+      #tap-layer { position: fixed; inset: 0; z-index: 2; }
+      .topbar {
+        position: fixed; z-index: 5; top: 0; left: 0; right: 0;
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+        background: linear-gradient(180deg, #120d14d9, #120d1400);
+        color: #fff;
+      }
+      .topbar a { color: #fff; text-decoration: none; font-size: 13px; font-weight: 700; }
+      .topbar strong { font-size: 15px; }
+      .topbar small { display: block; color: #d9c9dc; font-size: 11px; margin-top: 2px; }
+      .badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: #ffffff1f; border: 1px solid #ffffff33; border-radius: 999px;
+        padding: 5px 9px; font-size: 11px; font-weight: 700; color: #fff;
+      }
+      .panel {
+        position: fixed; z-index: 6; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
+        transform: translateX(-50%); width: min(520px, calc(100vw - 24px));
+        background: #fffffff2; backdrop-filter: blur(12px);
+        border: 1px solid #ffffff66; border-radius: 16px; padding: 14px;
+        box-shadow: 0 18px 60px #00000055;
+      }
+      .panel h1 { margin: 0 0 6px; font-size: 18px; letter-spacing: -0.02em; }
+      .panel p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+      button {
+        font: inherit; cursor: pointer; border-radius: 10px; min-height: 44px;
+        padding: 10px 14px; font-weight: 800; font-size: 13px; border: 1px solid transparent;
+      }
+      button.primary { background: var(--purple); color: #fff; }
+      button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+      button.secondary { background: #fff; color: var(--purple); border-color: #d8cbd9; }
+      .status { margin-top: 10px; font-size: 12px; color: var(--muted); }
+      .status.good { color: var(--good); font-weight: 700; }
+      .status.warn { color: var(--warn); font-weight: 700; }
+      .result {
+        display: none; margin-top: 12px; padding: 12px;
+        border: 1px solid var(--line); border-radius: 12px; background: #fff;
+      }
+      .result.show { display: block; }
+      .result span { display: block; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+      .result strong { display: block; font-size: 32px; line-height: 1.1; margin: 4px 0; color: var(--purple); }
+      .result small { color: var(--muted); font-size: 11px; line-height: 1.4; }
+      .hint {
+        position: fixed; z-index: 4; top: 50%; left: 50%; transform: translate(-50%, -50%);
+        color: #fff; background: #120d14b8; border-radius: 999px; padding: 8px 12px;
+        font-size: 12px; font-weight: 700; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+      }
+      .hint.show { opacity: 1; }
+      .attribution {
+        position: fixed; z-index: 5; right: 12px; top: 72px; color: #ffffffa8;
+        font-size: 10px; text-align: right; line-height: 1.4;
+      }
+      .attribution a { color: #ffffffd9; }
+      @media (max-width: 520px) {
+        .panel { bottom: 8px; padding: 12px; }
+        .panel h1 { font-size: 16px; }
+        .result strong { font-size: 28px; }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="camerafeed"></canvas>
+    <div id="tap-layer" aria-hidden="true"></div>
+    <div class="hint" id="hint">Tap 2 titik pada barang</div>
+
+    <header class="topbar">
+      <div>
+        <a href="/purchasing/ukur">← Kembali ke Ukur</a>
+        <strong>Ukur AR (Beta)</strong>
+        <small>Tanpa kartu acuan · iPad / Safari</small>
+      </div>
+      <span class="badge" id="engine-state">Menyiapkan…</span>
+    </header>
+
+    <div class="attribution">
+      Powered by 8th Wall<br />
+      © 2026 Niantic Spatial, Inc.<br />
+      <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noreferrer">License</a>
+    </div>
+
+    <section class="panel" id="panel">
+      <h1>Ukur otomatis dengan kamera</h1>
+      <p>
+        Mode beta memakai SLAM + Absolute Scale. Arahkan kamera ke barang, tap dua titik ujung
+        ukuran, lalu baca hasilnya. Untuk barang kecil, tetap gunakan mode kartu acuan.
+      </p>
+      <div class="row">
+        <button class="primary" id="start" disabled>Mulai AR</button>
+        <button class="secondary" id="reset" disabled>Ulangi titik</button>
+        <button class="secondary" id="recenter" disabled>Reset AR</button>
+      </div>
+      <div class="status" id="status">Menyiapkan engine AR…</div>
+      <div class="result" id="result">
+        <span>Jarak terukur</span>
+        <strong id="result-value">—</strong>
+        <small id="result-note">Hasil perkiraan AR; verifikasi dengan acuan untuk barang kecil.</small>
+        <div class="row">
+          <button class="secondary" id="copy">Salin hasil</button>
+        </div>
+      </div>
+    </section>
+
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js"
+      crossorigin="anonymous"
+      async
+      data-preload-chunks="slam"
+    ></script>
+    <script src="https://cdn.jsdelivr.net/npm/@8thwall/coaching-overlay@1/dist/coaching-overlay.js" crossorigin="anonymous"></script>
+    <script>
+      (() => {
+        const state = {
+          started: false,
+          ready: false,
+          scene: null,
+          points: [],
+          markers: [],
+          resultCm: null,
+        }
+        const startButton = document.getElementById('start')
+        const resetButton = document.getElementById('reset')
+        const recenterButton = document.getElementById('recenter')
+        const copyButton = document.getElementById('copy')
+        const status = document.getElementById('status')
+        const engineState = document.getElementById('engine-state')
+        const result = document.getElementById('result')
+        const resultValue = document.getElementById('result-value')
+        const hint = document.getElementById('hint')
+
+        function setStatus(text, kind = '') {
+          status.textContent = text
+          status.className = `status ${kind}`.trim()
+        }
+
+        function setEngineState(text) {
+          engineState.textContent = text
+        }
+
+        function showHint(text, visible = true) {
+          hint.textContent = text
+          hint.classList.toggle('show', visible)
+        }
+
+        function marker(position) {
+          if (!state.scene || !window.THREE) return
+          const geometry = new THREE.SphereGeometry(0.008, 16, 16)
+          const material = new THREE.MeshBasicMaterial({ color: 0xffd166 })
+          const mesh = new THREE.Mesh(geometry, material)
+          mesh.position.set(position.x, position.y, position.z)
+          state.scene.add(mesh)
+          state.markers.push(mesh)
+        }
+
+        function clearMarkers() {
+          if (!state.scene) return
+          for (const mesh of state.markers) {
+            state.scene.remove(mesh)
+            mesh.geometry.dispose()
+            mesh.material.dispose()
+          }
+          state.markers = []
+          state.points = []
+          state.resultCm = null
+          result.classList.remove('show')
+          resetButton.disabled = true
+          showHint('Tap 2 titik pada barang', state.started)
+          setStatus('Tap titik pertama pada barang.', state.started ? '' : '')
+        }
+
+        function distanceCm(a, b) {
+          return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) * 100
+        }
+
+        const dsiPipeline = () => ({
+          name: 'dsi-measure',
+          onStart: () => {
+            const { scene } = XR8.Threejs.xrScene()
+            state.scene = scene
+            scene.add(new THREE.AmbientLight(0xffffff, 1.2))
+            state.ready = true
+            setStatus('AR siap. Gerakkan perangkat maju-mundur jika diminta, lalu tap dua titik.')
+            startButton.textContent = 'AR Aktif'
+            resetButton.disabled = false
+            recenterButton.disabled = false
+          },
+          onUpdate: () => {},
+        })
+
+        function onTap(event) {
+          if (!state.started || !state.ready) return
+          if (event.target.closest('button, a, .panel, .topbar')) return
+          if (state.points.length >= 2) return
+          if (!window.XR8) return
+          const x = event.clientX / window.innerWidth
+          const y = event.clientY / window.innerHeight
+          const hits = XR8.XrController.hitTest(x, y, ['FEATURE_POINT'])
+          if (!hits || !hits.length) {
+            setStatus('Belum ada titik permukaan. Dekatkan kamera dan tap lagi.', 'warn')
+            return
+          }
+          const point = hits[0].position
+          marker(point)
+          state.points.push(point)
+          if (state.points.length === 1) {
+            showHint('Tap titik kedua', true)
+            setStatus('Titik pertama tersimpan. Tap titik kedua.')
+            return
+          }
+          const cm = distanceCm(state.points[0], state.points[1])
+          state.resultCm = cm
+          resultValue.textContent = `${cm.toFixed(1).replace('.', ',')} cm`
+          result.classList.add('show')
+          showHint('', false)
+          setStatus('Ukuran tersimpan di layar. Salin atau ulangi.', 'good')
+        }
+
+        function startAR() {
+          if (!window.XR8 || !window.CoachingOverlay || !window.THREE) {
+            setStatus('Engine AR belum siap. Periksa koneksi lalu muat ulang halaman.', 'warn')
+            return
+          }
+          startButton.disabled = true
+          setStatus('Meminta izin kamera…')
+          const begin = async () => {
+            try {
+              if (
+                typeof DeviceOrientationEvent !== 'undefined' &&
+                typeof DeviceOrientationEvent.requestPermission === 'function'
+              ) {
+                await DeviceOrientationEvent.requestPermission().catch(() => undefined)
+              }
+              XR8.XrController.configure({ scale: 'absolute', enableWorldPoints: true })
+              CoachingOverlay.configure({
+                promptText: 'Gerakkan perangkat maju-mundur untuk kalibrasi skala',
+                animationColor: '#ffd166',
+              })
+              XR8.addCameraPipelineModules([
+                XR8.GlTextureRenderer.pipelineModule(),
+                XR8.Threejs.pipelineModule(),
+                XR8.XrController.pipelineModule(),
+                CoachingOverlay.pipelineModule(),
+                dsiPipeline(),
+              ])
+              XR8.run({ canvas: document.getElementById('camerafeed') })
+              state.started = true
+              setEngineState('AR aktif')
+              setStatus('AR aktif. Ikuti panduan skala, lalu tap dua titik pada barang.')
+            } catch (error) {
+              setStatus(`Gagal memulai AR: ${error.message || error}`, 'warn')
+              startButton.disabled = false
+            }
+          }
+          begin()
+        }
+
+        startButton.addEventListener('click', startAR)
+        resetButton.addEventListener('click', clearMarkers)
+        recenterButton.addEventListener('click', () => {
+          if (window.XR8) XR8.XrController.recenter()
+          clearMarkers()
+        })
+        copyButton.addEventListener('click', async () => {
+          if (state.resultCm === null) return
+          const text = `${state.resultCm.toFixed(1).replace('.', ',')} cm`
+          try {
+            await navigator.clipboard.writeText(text)
+            setStatus('Hasil disalin. Tempel ke kolom ukuran.', 'good')
+          } catch {
+            setStatus(`Hasil: ${text}`, 'good')
+          }
+        })
+        window.addEventListener('pointerup', onTap)
+
+        const markReady = () => {
+          if (!window.XR8 || !window.CoachingOverlay || !window.THREE) return
+          setEngineState('Siap')
+          startButton.disabled = false
+          setStatus('Tekan Mulai AR, izinkan kamera, lalu ikuti panduan skala.')
+        }
+        window.addEventListener('xrloaded', markReady)
+        const wait = setInterval(() => {
+          if (window.XR8 && window.CoachingOverlay && window.THREE) {
+            clearInterval(wait)
+            markReady()
+          }
+        }, 500)
+        setTimeout(() => {
+          clearInterval(wait)
+          if (startButton.disabled)
+            setStatus('Engine AR belum termuat. Pastikan online dan buka lewat HTTPS.', 'warn')
+        }, 15000)
+      })()
+    </script>
+  </body>
+</html>

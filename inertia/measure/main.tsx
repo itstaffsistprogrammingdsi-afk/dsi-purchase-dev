@@ -3,15 +3,18 @@ import { createRoot } from 'react-dom/client'
 import imageCompression from 'browser-image-compression'
 import {
   ArrowLeft,
+  BookOpen,
   Camera,
   Check,
   ChevronRight,
   CloudOff,
+  Copy,
   Download,
   Plus,
   RefreshCw,
   Ruler,
   Search,
+  Sparkles,
   Wifi,
 } from 'lucide-react'
 import axiosIns from '~/helpers/axios'
@@ -19,8 +22,11 @@ import { measureOnPlane, type Point } from './geometry'
 import { downloadWorkbook, downloadPhotoArchive } from './export'
 import {
   all,
+  clearSyncedPhotoBlobs,
+  localPhotoBytes,
   put,
   type CachedCategory,
+  type CachedMaster,
   type CaptureItem,
   type CaptureMeasurement,
   type CapturePhoto,
@@ -29,11 +35,42 @@ import {
   type Side,
   type Visit,
 } from './store'
-import { pullFromServer, syncAll } from './sync'
+import {
+  itemFromServer,
+  measurementFromServer,
+  pullFromServer,
+  syncAll,
+  visitFromServer,
+} from './sync'
+import { Guide } from './guidance'
+import { ItemDetails } from './item_fields'
+import { StorageMeter } from './storage_meter'
+import { VisitFields, emptyVisitHeader, type VisitHeader } from './visit_fields'
 import './measure.css'
 
 const root = document.getElementById('measure-root')!
 const ownerId = root.dataset.userId!
+const query = new URLSearchParams(window.location.search)
+const embedded = query.get('embedded') === '1'
+const linkedPurchaseId = query.get('purchaseId')
+const purchaseNumber = query.get('purchaseNumber') ?? ''
+const purchaseSupplierName = query.get('supplierName') ?? ''
+const isIpad =
+  /iPad/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const purchaseHeader = {
+  supplierAddress: query.get('supplierAddress') ?? '',
+  supplierCity: query.get('supplierCity') ?? '',
+  supplierInvoiceNumber: query.get('supplierInvoiceNumber') ?? '',
+  invoiceDate: query.get('invoiceDate') ?? '',
+  currency: query.get('currency') ?? '',
+  exchangeRate: query.get('exchangeRate') ? Number(query.get('exchangeRate')) : null,
+  batchNumber: query.get('batchNumber') ?? '',
+  picName: query.get('picName') ?? '',
+  region: query.get('region') ?? '',
+  warehouseName: query.get('warehouseName') ?? '',
+  divisionName: query.get('divisionName') ?? '',
+}
 
 if (!import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker
@@ -127,6 +164,80 @@ function conflictDescription(
   return String(row.name ?? 'Sesi kunjungan')
 }
 
+function newId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+    return crypto.randomUUID()
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+    const random = Math.floor(Math.random() * 16)
+    const value = character === 'x' ? random : (random & 0x3) | 0x8
+    return value.toString(16)
+  })
+}
+
+function formatBytes(bytes: number) {
+  if (!bytes) return '0 MB'
+  const mb = bytes / 1048576
+  return `${mb.toFixed(mb < 10 ? 1 : 0)} MB`
+}
+
+const itemDefaults = newItem('', '', {})
+
+function newVisitDefaults(): Visit {
+  return {
+    id: '',
+    ownerId: '',
+    ...emptyVisitHeader,
+    name: '',
+    notes: '',
+    version: 0,
+    dirty: false,
+    syncState: 'local',
+    updatedAt: 0,
+  }
+}
+
+function newItem(ownerId: string, visitId: string, partial: Partial<CaptureItem>): CaptureItem {
+  return {
+    id: newId(),
+    ownerId,
+    visitId,
+    name: '',
+    code: '',
+    notes: '',
+    categoryId: null,
+    productId: null,
+    typeId: null,
+    typeName: '',
+    tradeName: '',
+    description: '',
+    unit: '',
+    variantGroup: '',
+    variantLabel: '',
+    variantCode: '',
+    lengthMm: null,
+    widthMm: null,
+    heightMm: null,
+    diameterMm: null,
+    currency: '',
+    discount: null,
+    mouldPrice: null,
+    mouldQty: null,
+    shippingCost: null,
+    forwarder: '',
+    reorderCode: '',
+    verificationStatus: '',
+    designLink: '',
+    qty: 1,
+    pricePerUnit: 0,
+    purchaseId: null,
+    version: 0,
+    dirty: true,
+    syncState: 'pending',
+    updatedAt: Date.now(),
+    ...partial,
+  }
+}
+
 function App() {
   const [visits, setVisits] = useState<Visit[]>([])
   const [items, setItems] = useState<CaptureItem[]>([])
@@ -142,30 +253,48 @@ function App() {
   const [filter, setFilter] = useState<'all' | 'incomplete' | 'complete'>('all')
   const [newVisit, setNewVisit] = useState(false)
   const [visitName, setVisitName] = useState('')
-  const [supplierName, setSupplierName] = useState('')
   const [newItemName, setNewItemName] = useState('')
   const [purchases, setPurchases] = useState<{ id: string; internalNumber: string }[]>([])
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([])
+  const [masters, setMasters] = useState<CachedMaster[]>([])
   const [references, setReferences] = useState<ReferenceObject[]>([])
   const [usage, setUsage] = useState('')
+  const [photoUsage, setPhotoUsage] = useState({ count: 0, bytes: 0 })
+  const [storagePercent, setStoragePercent] = useState(0)
+  const [visitHeader, setVisitHeader] = useState<VisitHeader>(emptyVisitHeader)
+  const [visitDraft, setVisitDraft] = useState<Visit | null>(null)
+  const [guideOpen, setGuideOpen] = useState(false)
   const autoAttemptedKey = useRef('')
+  const itemSaveQueue = useRef<Promise<void>>(Promise.resolve())
   const synchronizeRef = useRef<() => Promise<void>>(async () => undefined)
 
   async function reload() {
-    const [v, i, p, m, c, r] = await Promise.all([
+    const [v, i, p, m, c, r, masterRows] = await Promise.all([
       all<Visit>('visits', ownerId),
       all<CaptureItem>('items', ownerId),
       all<CapturePhoto>('photos', ownerId),
       all<CaptureMeasurement>('measurements', ownerId),
       all<CachedCategory>('categories', ownerId),
       all<ReferenceObject>('references', ownerId),
+      all<CachedMaster>('masters', ownerId),
     ])
-    setVisits(v.sort((a, b) => b.updatedAt - a.updatedAt))
-    setItems(i.sort((a, b) => b.updatedAt - a.updatedAt))
+    setVisits(
+      v
+        .map((row) => ({ ...newVisitDefaults(), ...row }))
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+    )
+    setItems(
+      i
+        .map((row) => ({ ...itemDefaults, ...row }))
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+    )
     setPhotos(p)
     setMeasurements(m)
     setCategories(c)
     setReferences(r)
+    setMasters(masterRows)
+    const localBytes = localPhotoBytes(p)
+    setPhotoUsage({ count: p.filter((photo) => photo.blob).length, bytes: localBytes })
     if (navigator.storage?.estimate) {
       const estimate = await navigator.storage.estimate()
       const used = estimate.usage ?? 0
@@ -173,6 +302,7 @@ function App() {
       setUsage(
         `${(used / 1048576).toFixed(1)} MB${quota ? ` / ${(quota / 1048576).toFixed(0)} MB` : ''}`
       )
+      setStoragePercent(quota ? (used / quota) * 100 : 0)
       if (quota && used / quota > 0.8)
         setMessage('Ruang penyimpanan hampir penuh. Ekspor data dan foto sebelum melanjutkan.')
     }
@@ -187,12 +317,31 @@ function App() {
         .register('/measure-sw.js')
         .then(async () => {
           const registration = await navigator.serviceWorker.ready
+          const urls = new Set(
+            performance.getEntriesByType('resource').map((entry) => entry.name)
+          )
+          urls.add('/measure.webmanifest')
+          urls.add('/android-chrome-192x192.png')
+          urls.add('/android-chrome-512x512.png')
+          try {
+            const manifest = await fetch('/assets/.vite/manifest.json').then((response) =>
+              response.ok ? response.json() : null
+            )
+            for (const entry of Object.values(manifest ?? {}) as {
+              file?: string
+              css?: string[]
+              assets?: string[]
+            }[]) {
+              if (entry.file) urls.add(`/assets/${entry.file}`)
+              for (const css of entry.css ?? []) urls.add(`/assets/${css}`)
+              for (const asset of entry.assets ?? []) urls.add(`/assets/${asset}`)
+            }
+          } catch {
+            // Manifest is optional; the runtime cache still covers loaded assets.
+          }
           window.setTimeout(() => {
-            registration.active?.postMessage({
-              type: 'CACHE_ASSETS',
-              urls: performance.getEntriesByType('resource').map((entry) => entry.name),
-            })
-          }, 1500)
+            registration.active?.postMessage({ type: 'CACHE_ASSETS', urls: [...urls] })
+          }, 800)
         })
         .catch(() =>
           setMessage('Aplikasi offline belum tersimpan. Buka kembali saat online untuk memasang.')
@@ -234,12 +383,16 @@ function App() {
     if (busy || !navigator.onLine) return
     setBusy(true)
     try {
-      await syncAll(ownerId, reload)
+      const cleaned = await syncAll(ownerId, reload)
       const { purchases: draft, categories: master } = await pullFromServer(ownerId)
       setPurchases(draft)
       setCategories(master)
       await reload()
-      setMessage('Data tersinkron.')
+      setMessage(
+        cleaned.count
+          ? `Data tersinkron. ${cleaned.count} foto lokal (${formatBytes(cleaned.bytes)}) dibersihkan dari perangkat.`
+          : 'Data tersinkron.'
+      )
     } catch (error) {
       const detail = (error as { response?: { data?: { message?: string } } }).response?.data
         ?.message
@@ -254,14 +407,90 @@ function App() {
   }
   synchronizeRef.current = synchronize
 
+  useEffect(() => {
+    if (!linkedPurchaseId) return
+    let cancelled = false
+    const prepare = async () => {
+      const rows = await all<Visit>('visits', ownerId)
+      const visitName = purchaseNumber ? `Ukur ${purchaseNumber}` : 'Ukur pembelian'
+      const existing = rows.find((row) => row.name === visitName)
+      if (existing) {
+        if (!cancelled) setVisitId(existing.id)
+        return
+      }
+      const visit: Visit = {
+        ...newVisitDefaults(),
+        id: newId(),
+        ownerId,
+        name: visitName,
+        supplierName: purchaseSupplierName,
+        supplierAddress: purchaseHeader.supplierAddress,
+        supplierCity: purchaseHeader.supplierCity,
+        supplierInvoiceNumber: purchaseHeader.supplierInvoiceNumber,
+        invoiceDate: purchaseHeader.invoiceDate,
+        currency: purchaseHeader.currency,
+        exchangeRate: purchaseHeader.exchangeRate,
+        batchNumber: purchaseHeader.batchNumber,
+        picName: purchaseHeader.picName,
+        region: purchaseHeader.region,
+        warehouseName: purchaseHeader.warehouseName,
+        divisionName: purchaseHeader.divisionName,
+        notes: purchaseNumber ? `Pembelian ${purchaseNumber}` : '',
+        dirty: true,
+        syncState: 'pending',
+        updatedAt: Date.now(),
+      }
+      await put('visits', visit)
+      if (!cancelled) {
+        await reload()
+        setVisitId(visit.id)
+      }
+    }
+    prepare().catch(() =>
+      setMessage('Gagal menyiapkan sesi ukur untuk pembelian ini. Coba tutup dan buka lagi.')
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [linkedPurchaseId, purchaseNumber, purchaseSupplierName])
+
+  async function finishEmbedded() {
+    try {
+      if (online && pending) await synchronize()
+    } catch {
+      // Data lokal tetap aman; parent akan refresh saat sinkronisasi berikutnya.
+    }
+    if (window.parent !== window)
+      window.parent.postMessage({ type: 'measure:done' }, window.location.origin)
+  }
+
+  async function cleanupPhotos() {
+    if (busy) return
+    setBusy(true)
+    try {
+      const cleaned = await clearSyncedPhotoBlobs(ownerId)
+      await reload()
+      setMessage(
+        cleaned.count
+          ? `${cleaned.count} foto tersinkron (${formatBytes(cleaned.bytes)}) dibersihkan dari perangkat.`
+          : 'Belum ada foto tersinkron yang perlu dibersihkan.'
+      )
+    } catch {
+      setMessage('Gagal membersihkan foto. Coba lagi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function createVisit() {
     if (!visitName.trim()) return setMessage('Isi nama sesi kunjungan.')
     const now = Date.now()
     const visit: Visit = {
-      id: crypto.randomUUID(),
+      id: newId(),
       ownerId,
+      ...visitHeader,
       name: visitName.trim(),
-      supplierName: supplierName.trim(),
+      supplierName: visitHeader.supplierName,
       notes: '',
       version: 0,
       dirty: true,
@@ -273,46 +502,72 @@ function App() {
     setVisitId(visit.id)
     setNewVisit(false)
     setVisitName('')
-    setSupplierName('')
+    setVisitHeader(emptyVisitHeader)
   }
 
   async function createItem() {
     if (!visitId || !newItemName.trim()) return setMessage('Isi nama barang.')
-    const item: CaptureItem = {
-      id: crypto.randomUUID(),
-      ownerId,
-      visitId,
+    const item = newItem(ownerId, visitId, {
       name: newItemName.trim(),
-      code: '',
-      notes: '',
-      categoryId: null,
-      productId: null,
-      qty: 1,
-      pricePerUnit: 0,
-      purchaseId: null,
-      version: 0,
-      dirty: true,
-      syncState: 'pending',
-      updatedAt: Date.now(),
-    }
+      purchaseId: linkedPurchaseId,
+    })
     await put('items', item)
     await reload()
     setItemId(item.id)
     setNewItemName('')
   }
 
-  async function saveItem(partial: Partial<CaptureItem>) {
-    const current = items.find((item) => item.id === itemId)
-    if (!current) return
-    const next: CaptureItem = {
-      ...current,
+  async function saveVisit(partial: Partial<Visit>) {
+    if (!visit) return
+    const next: Visit = {
+      ...visit,
       ...partial,
       dirty: true,
       syncState: 'pending',
       updatedAt: Date.now(),
     }
-    await put('items', next)
+    await put('visits', next)
     await reload()
+  }
+
+  async function duplicateItem(source: CaptureItem) {
+    const copy: CaptureItem = {
+      ...source,
+      id: newId(),
+      purchaseId: source.purchaseId ?? linkedPurchaseId,
+      version: 0,
+      dirty: true,
+      syncState: 'pending',
+      conflictServer: undefined,
+      updatedAt: Date.now(),
+    }
+    await put('items', copy)
+    await reload()
+    setItemId(copy.id)
+    setMessage('Barang diduplikat. Ubah nama/warna, lalu foto ulang.')
+  }
+
+  function saveItem(partial: Partial<CaptureItem>) {
+    const id = itemId
+    if (!id) return Promise.resolve()
+    const task = itemSaveQueue.current
+      .then(async () => {
+        const rows = await all<CaptureItem>('items', ownerId)
+        const current = rows.find((item) => item.id === id)
+        if (!current) return
+        const next: CaptureItem = {
+          ...current,
+          ...partial,
+          dirty: true,
+          syncState: 'pending',
+          updatedAt: Date.now(),
+        }
+        await put('items', next)
+        await reload()
+      })
+      .catch(() => undefined)
+    itemSaveQueue.current = task
+    return task
   }
 
   async function savePhoto(file: File, chosenSide: Side) {
@@ -329,7 +584,7 @@ function App() {
       )
       const existing = photos.find((photo) => photo.itemId === itemId && photo.side === chosenSide)
       const next: CapturePhoto = {
-        id: existing?.id || crypto.randomUUID(),
+        id: existing?.id || newId(),
         ownerId,
         itemId,
         side: chosenSide,
@@ -411,53 +666,14 @@ function App() {
         await synchronize()
       } else {
         if (name === 'visits')
-          await put('visits', {
-            id,
-            ownerId,
-            name: server.name,
-            supplierName: server.supplier_name || '',
-            notes: server.notes || '',
-            version: server.version,
-            dirty: false,
-            syncState: 'synced',
-            updatedAt: Date.now(),
-          })
+          await put('visits', visitFromServer(ownerId, server as Record<string, unknown>))
         if (name === 'items')
-          await put('items', {
-            id,
-            ownerId,
-            visitId: server.visit_id,
-            name: server.name,
-            code: server.code || '',
-            notes: server.notes || '',
-            categoryId: server.category_id,
-            productId: server.product_id,
-            qty: Number(server.qty),
-            pricePerUnit: Number(server.price_per_unit),
-            purchaseId: server.supplier_purchase_id,
-            version: server.version,
-            dirty: false,
-            syncState: 'synced',
-            updatedAt: Date.now(),
-          })
+          await put('items', itemFromServer(ownerId, server as Record<string, unknown>))
         if (name === 'measurements')
-          await put('measurements', {
-            id,
-            ownerId,
-            itemId: server.item_id,
-            photoId: server.photo_id,
-            kind: server.kind,
-            label: server.label || '',
-            points: server.points,
-            reference: server.reference,
-            measuredMm: server.measured_mm,
-            correctedMm: server.corrected_mm,
-            quality: server.quality,
-            version: server.version,
-            dirty: false,
-            syncState: 'synced',
-            updatedAt: Date.now(),
-          })
+          await put(
+            'measurements',
+            measurementFromServer(ownerId, server as Record<string, unknown>)
+          )
         await reload()
       }
     } catch {
@@ -467,6 +683,17 @@ function App() {
 
   const visit = visits.find((row) => row.id === visitId)
   const item = items.find((row) => row.id === itemId)
+  const unitNames = useMemo(
+    () =>
+      Array.from(
+        new Map(
+          masters
+            .filter((master) => master.kind === 'unit')
+            .map((unit) => [unit.name.trim().toLowerCase(), unit.name.trim()])
+        ).values()
+      ).filter(Boolean),
+    [masters]
+  )
   const visitItems = useMemo(
     () =>
       items.filter(
@@ -479,6 +706,13 @@ function App() {
               : !measurements.some((measurement) => measurement.itemId === row.id)))
       ),
     [items, visitId, search, filter, measurements]
+  )
+  const cleanupCandidates = photos.filter(
+    (row) => row.blob && row.syncState === 'synced' && row.remotePath
+  )
+  const cleanupBytes = cleanupCandidates.reduce(
+    (total, row) => total + (row.blob?.size ?? 0),
+    0
   )
   const itemPhotos = photos.filter((row) => row.itemId === itemId)
   const selectedPhoto = itemPhotos.find((row) => row.side === side)
@@ -516,8 +750,50 @@ function App() {
     return () => clearTimeout(timer)
   }, [online, pending, busy, visits, items, photos, measurements, references])
 
+  function applyMeasurement(kind: MeasureKind, mm: number) {
+    const field = (
+      {
+        length: 'lengthMm',
+        width: 'widthMm',
+        height: 'heightMm',
+        diameter: 'diameterMm',
+      } as const
+    )[kind as 'length' | 'width' | 'height' | 'diameter']
+    if (field) saveItem({ [field]: mm } as Partial<CaptureItem>)
+  }
+
+  useEffect(() => {
+    setVisitDraft(visit ?? null)
+  }, [visit?.id, visit?.updatedAt])
+
+  useEffect(() => {
+    if (!localStorage.getItem('dsi-measure-guide-seen')) setGuideOpen(true)
+  }, [])
+
+  function closeGuide() {
+    localStorage.setItem('dsi-measure-guide-seen', '1')
+    setGuideOpen(false)
+  }
+
   return (
-    <div className="measure-app">
+    <div className={`measure-app${embedded ? ' embedded' : ''}`}>
+      {embedded && (
+        <div className="embedded-bar">
+          <div>
+            <strong>Ukur untuk {purchaseNumber || 'pembelian ini'}</strong>
+            <small>Barang otomatis tertaut ke pembelian ini.</small>
+          </div>
+          <div className="embedded-actions">
+            <span className={`connection ${online ? 'on' : ''}`}>
+              {online ? <Wifi size={15} /> : <CloudOff size={15} />}
+              {online ? 'Online' : 'Offline'}
+            </span>
+            <button className="primary" onClick={finishEmbedded}>
+              <Check size={16} /> Selesai
+            </button>
+          </div>
+        </div>
+      )}
       <header className="measure-header">
         <a className="brand" href="/purchase-ai/list">
           <span className="brand-mark">
@@ -527,10 +803,15 @@ function App() {
             DSI <b>Purchase</b>
           </span>
         </a>
-        <span className={`connection ${online ? 'on' : ''}`}>
-          {online ? <Wifi size={15} /> : <CloudOff size={15} />}
-          {online ? 'Online' : 'Offline'}
-        </span>
+        <div className="header-actions">
+          <button className="text-button" onClick={() => setGuideOpen(true)}>
+            <BookOpen size={15} /> Panduan
+          </button>
+          <span className={`connection ${online ? 'on' : ''}`}>
+            {online ? <Wifi size={15} /> : <CloudOff size={15} />}
+            {online ? 'Online' : 'Offline'}
+          </span>
+        </div>
       </header>
       <main className="measure-shell">
         <div className="measure-title">
@@ -542,13 +823,31 @@ function App() {
             </p>
           </div>
           <div className="top-actions">
-            <span className="storage">Penyimpanan {usage || '—'}</span>
+            {isIpad && (
+              <button
+                className="secondary"
+                onClick={() => window.open('/ukur-ar', '_blank', 'noopener')}
+              >
+                <Sparkles size={16} /> Ukur AR (beta)
+              </button>
+            )}
             <button className="secondary" onClick={synchronize} disabled={!online || busy}>
               <RefreshCw size={16} className={busy ? 'spin' : ''} />{' '}
               {busy ? 'Menyinkronkan' : `Sinkronkan${pending ? ` (${pending})` : ''}`}
             </button>
           </div>
         </div>
+        <StorageMeter
+          photoCount={photoUsage.count}
+          photoBytes={photoUsage.bytes}
+          usage={usage}
+          percent={storagePercent}
+          cleanupCount={cleanupCandidates.length}
+          cleanupBytes={cleanupBytes}
+          onCleanup={cleanupPhotos}
+          cleanupDisabled={!cleanupCandidates.length}
+          busy={busy}
+        />
         {message && (
           <div className="notice" role="status">
             <span>{message}</span>
@@ -609,14 +908,14 @@ function App() {
                     placeholder="Contoh: Toko A – 6 Desember"
                   />
                 </label>
-                <label>
-                  Supplier / toko
-                  <input
-                    value={supplierName}
-                    onChange={(event) => setSupplierName(event.target.value)}
-                    placeholder="Nama toko (opsional)"
+                <div className="details-block">
+                  <VisitFields
+                    compact
+                    value={visitHeader}
+                    masters={masters}
+                    onChange={(patch) => setVisitHeader((current) => ({ ...current, ...patch }))}
                   />
-                </label>
+                </div>
                 <div className="form-actions">
                   <button className="secondary" onClick={() => setNewVisit(false)}>
                     Batal
@@ -669,7 +968,7 @@ function App() {
               <div className="export-actions">
                 <button
                   className="secondary"
-                  onClick={() => downloadWorkbook(visit, items, photos, measurements)}
+                  onClick={() => downloadWorkbook(visit, items, photos, measurements, categories)}
                 >
                   <Download size={16} /> Ekspor Excel
                 </button>
@@ -685,6 +984,34 @@ function App() {
                 </button>
               </div>
             </div>
+            {embedded ? (
+              <div className="purchase-link-summary">
+                <strong>Terhubung ke pembelian {purchaseNumber || 'ini'}</strong>
+                <small>
+                  Header pembelian diisi dari halaman Pembelian AI. Di sini cukup foto dan ukur
+                  barang; detail lain tidak perlu diisi ulang.
+                </small>
+              </div>
+            ) : (
+              <details className="details-block visit-details">
+                <summary>Detail pembelian (opsional, bisa diisi nanti)</summary>
+                {visitDraft && (
+                  <>
+                    <VisitFields
+                      compact
+                      value={visitDraft}
+                      masters={masters}
+                      onChange={(patch) => setVisitDraft({ ...visitDraft, ...patch })}
+                    />
+                    <div className="form-actions">
+                      <button className="primary" onClick={() => saveVisit(visitDraft)}>
+                        Simpan detail
+                      </button>
+                    </div>
+                  </>
+                )}
+              </details>
+            )}
             <div className="create-card item-create">
               <label>
                 Barang baru
@@ -701,6 +1028,10 @@ function App() {
                 <Plus size={16} /> Tambah barang
               </button>
             </div>
+            <p className="list-hint">
+              Untuk barang yang sama dengan warna/model berbeda, buka barang lalu tekan
+              <strong> Duplikat</strong>. Semua detail disalin, tinggal ubah warna dan foto.
+            </p>
             <div className="list-controls">
               <label className="search">
                 <Search size={16} />
@@ -722,27 +1053,39 @@ function App() {
             </div>
             <div className="item-list">
               {visitItems.map((row) => (
-                <button className="item-row" key={row.id} onClick={() => setItemId(row.id)}>
-                  <span className="item-number">
-                    {items.filter((i) => i.visitId === visit.id).findIndex((i) => i.id === row.id) +
-                      1}
-                  </span>
-                  <span className="item-copy">
-                    <strong>{row.name}</strong>
-                    <small>
-                      {photos.filter((photo) => photo.itemId === row.id).length}/6 foto ·{' '}
-                      {measurements.filter((measure) => measure.itemId === row.id).length} ukuran
-                    </small>
-                  </span>
-                  <span className={`badge ${row.syncState}`}>
-                    {row.syncState === 'synced'
-                      ? 'Tersinkron'
-                      : row.syncState === 'conflict'
-                        ? 'Konflik'
-                        : 'Di perangkat'}
-                  </span>
-                  <ChevronRight size={16} />
-                </button>
+                <div className="item-row-wrap" key={row.id}>
+                  <button className="item-row" onClick={() => setItemId(row.id)}>
+                    <span className="item-number">
+                      {items
+                        .filter((i) => i.visitId === visit.id)
+                        .findIndex((i) => i.id === row.id) + 1}
+                    </span>
+                    <span className="item-copy">
+                      <strong>{row.name}</strong>
+                      <small>
+                        {row.variantLabel ? `Varian ${row.variantLabel} · ` : ''}
+                        {photos.filter((photo) => photo.itemId === row.id).length}/6 foto ·{' '}
+                        {measurements.filter((measure) => measure.itemId === row.id).length} ukuran
+                      </small>
+                    </span>
+                    <span className={`badge ${row.syncState}`}>
+                      {row.syncState === 'synced'
+                        ? 'Tersinkron'
+                        : row.syncState === 'conflict'
+                          ? 'Konflik'
+                          : 'Di perangkat'}
+                    </span>
+                    <ChevronRight size={16} />
+                  </button>
+                  <button
+                    className="item-duplicate"
+                    title="Duplikat barang"
+                    aria-label={`Duplikat ${row.name}`}
+                    onClick={() => duplicateItem(row)}
+                  >
+                    <Copy size={16} />
+                  </button>
+                </div>
               ))}
             </div>
             {!visitItems.length && <div className="empty">Tidak ada barang untuk filter ini.</div>}
@@ -761,13 +1104,18 @@ function App() {
                   Foto sisi yang diperlukan, lalu ukur pada bidang yang sama dengan kartu acuan.
                 </p>
               </div>
-              <span className={`badge ${item.syncState}`}>
-                {item.syncState === 'synced'
-                  ? 'Tersinkron'
-                  : item.syncState === 'conflict'
-                    ? 'Konflik'
-                    : 'Tersimpan di perangkat'}
-              </span>
+              <div className="item-head-actions">
+                <button className="secondary" onClick={() => duplicateItem(item)}>
+                  <Copy size={16} /> Duplikat
+                </button>
+                <span className={`badge ${item.syncState}`}>
+                  {item.syncState === 'synced'
+                    ? 'Tersinkron'
+                    : item.syncState === 'conflict'
+                      ? 'Konflik'
+                      : 'Tersimpan di perangkat'}
+                </span>
+              </div>
             </div>
             <div className="item-layout">
               <div className="capture-panel">
@@ -835,6 +1183,7 @@ function App() {
                     references={references}
                     onSaved={reload}
                     onMessage={setMessage}
+                    onMeasured={applyMeasurement}
                   />
                 )}
               </div>
@@ -844,7 +1193,7 @@ function App() {
                   Nama barang
                   <input
                     defaultValue={item.name}
-                    key={`name-${item.id}-${item.updatedAt}`}
+                    key={`name-${item.id}`}
                     onBlur={(event) => {
                       if (event.target.value.trim() && event.target.value !== item.name)
                         saveItem({ name: event.target.value.trim() })
@@ -855,7 +1204,7 @@ function App() {
                   Kode / referensi
                   <input
                     defaultValue={item.code}
-                    key={`code-${item.id}-${item.updatedAt}`}
+                    key={`code-${item.id}`}
                     onBlur={(event) => saveItem({ code: event.target.value.trim() })}
                   />
                 </label>
@@ -877,7 +1226,7 @@ function App() {
                     offline.
                   </small>
                 </label>
-                <div className="two-cols">
+                <div className="three-cols">
                   <label>
                     Jumlah
                     <input
@@ -885,9 +1234,26 @@ function App() {
                       min="0.001"
                       step="0.001"
                       defaultValue={item.qty}
-                      key={`qty-${item.id}-${item.updatedAt}`}
+                      key={`qty-${item.id}`}
                       onBlur={(event) => saveItem({ qty: Number(event.target.value) || 1 })}
                     />
+                  </label>
+                  <label>
+                    Satuan
+                    <select
+                      value={item.unit}
+                      onChange={(event) => saveItem({ unit: event.target.value })}
+                    >
+                      <option value="">-</option>
+                      {unitNames.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                      {item.unit && !unitNames.includes(item.unit) && (
+                        <option value={item.unit}>{item.unit}</option>
+                      )}
+                    </select>
                   </label>
                   <label>
                     Harga per unit
@@ -896,7 +1262,7 @@ function App() {
                       min="0"
                       step="0.01"
                       defaultValue={item.pricePerUnit}
-                      key={`price-${item.id}-${item.updatedAt}`}
+                      key={`price-${item.id}`}
                       onBlur={(event) =>
                         saveItem({ pricePerUnit: Math.max(0, Number(event.target.value) || 0) })
                       }
@@ -907,11 +1273,15 @@ function App() {
                   Catatan
                   <textarea
                     defaultValue={item.notes}
-                    key={`notes-${item.id}-${item.updatedAt}`}
+                    key={`notes-${item.id}`}
                     rows={3}
                     onBlur={(event) => saveItem({ notes: event.target.value })}
                   />
                 </label>
+                <details className="details-block">
+                  <summary>Detail spreadsheet (opsional)</summary>
+                  <ItemDetails key={item.id} item={item} masters={masters} onSave={saveItem} />
+                </details>
                 <div className="measure-list">
                   <h4>Hasil ukur</h4>
                   {itemMeasurements.map((measure) => (
@@ -965,6 +1335,7 @@ function App() {
           </section>
         )}
       </main>
+      <Guide open={guideOpen} onClose={closeGuide} />
     </div>
   )
 }
@@ -976,6 +1347,7 @@ function MeasurementEditor({
   references,
   onSaved,
   onMessage,
+  onMeasured,
 }: {
   photo: CapturePhoto
   item: CaptureItem
@@ -983,6 +1355,7 @@ function MeasurementEditor({
   references: ReferenceObject[]
   onSaved: () => Promise<void>
   onMessage: (message: string) => void
+  onMeasured: (kind: MeasureKind, mm: number) => void
 }) {
   const url = useObjectUrl(photo.blob, photo.remotePath)
   const imageRef = useRef<HTMLImageElement>(null)
@@ -1071,7 +1444,7 @@ function MeasurementEditor({
     )
       return onMessage('Isi nama, ukuran, dan verifikasi objek acuan.')
     const row: ReferenceObject = {
-      id: crypto.randomUUID(),
+      id: newId(),
       ownerId,
       name: reference.name.trim(),
       widthMm: reference.widthMm,
@@ -1095,7 +1468,7 @@ function MeasurementEditor({
       return onMessage('Nilai koreksi harus lebih dari nol.')
     const now = Date.now()
     const measure: CaptureMeasurement = {
-      id: crypto.randomUUID(),
+      id: newId(),
       ownerId,
       itemId: item.id,
       photoId: photo.id,
@@ -1106,12 +1479,14 @@ function MeasurementEditor({
       measuredMm: result,
       correctedMm: corrected,
       quality: corrected !== null ? 'corrected' : 'estimated',
+      method: 'reference',
       version: 0,
       dirty: true,
       syncState: 'pending',
       updatedAt: now,
     }
     await put('measurements', measure)
+    onMeasured(kind, corrected ?? result)
     await onSaved()
     setPoints([])
     setResult(null)
