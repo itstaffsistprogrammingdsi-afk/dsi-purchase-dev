@@ -365,6 +365,10 @@ function matchesUrl(current: string, target: string) {
 }
 
 function activeUrlFor(current: string) {
+  if (current.startsWith('/purchase-ai/') && current !== '/purchase-ai/list') {
+    return '/purchase-ai/list'
+  }
+
   return [...allLinkUrls]
     .filter((target) => matchesUrl(current, target))
     .sort((a, b) => b.length - a.length)[0]
