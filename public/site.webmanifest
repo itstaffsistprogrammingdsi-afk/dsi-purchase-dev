@@ -1,0 +1,13 @@
+{
+  "name": "DSI Purchase",
+  "short_name": "DSI Purchase",
+  "start_url": "/purchase-ai/list",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f3f6",
+  "theme_color": "#513756",
+  "icons": [
+    { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

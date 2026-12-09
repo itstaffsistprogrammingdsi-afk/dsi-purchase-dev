@@ -1,7 +1,20 @@
 import { Purchase } from '#types/model.type'
 import { PaginatedResponse } from '#types/lucid.type'
 import { router, usePage } from '@inertiajs/react'
-import { Button, Col, Form, Input, Row, Space, Table, TableColumnsType, Tag, theme } from 'antd'
+import { Link } from '@adonisjs/inertia/react'
+import {
+  Button,
+  Col,
+  Form,
+  Input,
+  Pagination,
+  Row,
+  Space,
+  Table,
+  TableColumnsType,
+  Tag,
+  theme,
+} from 'antd'
 import { RotateCcw, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo } from 'react'
 
@@ -95,6 +108,7 @@ export function PurchaseList() {
         </Row>
       </Form>
       <Table
+        className="purchase-list-desktop-table"
         rowKey={'id'}
         size="small"
         onRow={(purchase) => ({
@@ -123,6 +137,56 @@ export function PurchaseList() {
           )
         }}
       />
+      <div className="purchase-list-mobile">
+        <div className="purchase-list-mobile-cards">
+          {(purchases.data ?? []).map((purchase) => (
+            <Link
+              key={purchase.id}
+              href={getPurchaseEditorUrl(purchase)}
+              className="purchase-list-mobile-card"
+              aria-label={`Buka pembelian ${purchase.purchaseNumber}`}
+            >
+              <div className="purchase-list-mobile-heading">
+                <strong>{purchase.purchaseNumber || 'Nomor belum tersedia'}</strong>
+                {purchase.inputSource === 'ai' ? (
+                  <Tag color="purple">Pembelian AI</Tag>
+                ) : purchase.inputSource === 'legacy' ? (
+                  <Tag>Legacy</Tag>
+                ) : (
+                  <Tag color="blue">Pembelian Cepat</Tag>
+                )}
+              </div>
+              <strong className="purchase-list-mobile-supplier">
+                {purchase.supplier?.name || 'Supplier belum tersedia'}
+              </strong>
+              <div className="purchase-list-mobile-details">
+                <span>Batch</span>
+                <span>{purchase.batchNumber || '-'}</span>
+                <span>Tipe</span>
+                <span>{purchase.purchaseType || '-'}</span>
+                <span>Negara</span>
+                <span>{purchase.country || '-'}</span>
+              </div>
+            </Link>
+          ))}
+          {!purchases.data?.length && <p className="purchase-list-empty">Tidak ada pembelian.</p>}
+        </div>
+        <Pagination
+          className="purchase-list-mobile-pagination"
+          simple
+          showSizeChanger={false}
+          total={purchases.metadata.total}
+          current={purchases.metadata.currentPage}
+          pageSize={purchases.metadata.perPage}
+          onChange={(page) => {
+            router.get(
+              '/purchase',
+              { page, ...form.getFieldsValue() },
+              { preserveState: true, replace: true }
+            )
+          }}
+        />
+      </div>
     </div>
   )
 }

@@ -70,7 +70,12 @@ export function PurchaseAiPage() {
   const displayedTotal = itemTotal + captureTotal
 
   return (
-    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+    <Space
+      className="purchase-ai-page"
+      orientation="vertical"
+      size="large"
+      style={{ width: '100%' }}
+    >
       <PageTitle
         title="Pembelian"
         subtitle="Catat barang dari sesi ukur atau analisis AI, lalu review, bayar, dan finalisasi."

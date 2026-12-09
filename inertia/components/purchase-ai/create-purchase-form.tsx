@@ -33,12 +33,17 @@ export function CreatePurchaseForm({ batches }: Props) {
     .map((batch) => ({ value: batch.id, label: batch.batchNumber }))
 
   return (
-    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+    <Space
+      className="purchase-ai-page purchase-ai-create-page"
+      orientation="vertical"
+      size="large"
+      style={{ width: '100%' }}
+    >
       <PageTitle
         title="Pembelian"
         subtitle="Mulai dengan supplier/toko dan informasi invoice. Barang bisa ditambahkan dari sesi ukur atau AI."
       />
-      <Card>
+      <Card className="purchase-ai-create-card">
         <Alert
           style={{ marginBottom: 16 }}
           type="info"
@@ -46,6 +51,7 @@ export function CreatePurchaseForm({ batches }: Props) {
           title="Nomor invoice supplier boleh dilengkapi selama draft, tetapi wajib sebelum finalisasi."
         />
         <Form
+          className="purchase-ai-create-form"
           form={form}
           layout="vertical"
           initialValues={{
@@ -111,14 +117,16 @@ export function CreatePurchaseForm({ batches }: Props) {
               </Form.Item>
             </Col>
           </Row>
-          <Button
-            htmlType="submit"
-            type="primary"
-            icon={<ShoppingCart size={18} />}
-            loading={create.isPending}
-          >
-            Buat Draft Pembelian
-          </Button>
+          <div className="purchase-ai-submit-bar">
+            <Button
+              htmlType="submit"
+              type="primary"
+              icon={<ShoppingCart size={18} />}
+              loading={create.isPending}
+            >
+              Buat Draft Pembelian
+            </Button>
+          </div>
         </Form>
       </Card>
     </Space>

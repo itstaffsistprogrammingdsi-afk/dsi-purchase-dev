@@ -63,6 +63,7 @@ a:focus-visible {
 }
 .measure-app {
   min-height: 100vh;
+  min-height: 100dvh;
 }
 .measure-header {
   height: 70px;
@@ -152,7 +153,7 @@ button.primary,
 .primary.upload,
 button.secondary,
 .secondary.upload {
-  min-height: 42px;
+  min-height: 44px;
   border-radius: 9px;
   padding: 10px 16px;
   display: inline-flex;
@@ -375,6 +376,10 @@ textarea {
   display: grid;
   gap: 8px;
 }
+.load-more-items {
+  width: 100%;
+  min-height: 44px;
+}
 .item-row {
   display: flex;
   align-items: center;
@@ -458,7 +463,7 @@ textarea {
   margin: 20px 0 10px;
 }
 .side-tabs button {
-  min-height: 42px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -487,6 +492,45 @@ textarea {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+.photo-count {
+  min-width: 18px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: #eee6ef;
+  font-size: 10px;
+  line-height: 1.3;
+}
+.photo-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 1px 10px;
+  margin-bottom: 8px;
+  overscroll-behavior-inline: contain;
+}
+.photo-strip button {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  place-items: center;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #f0ebf1;
+  color: #55495a;
+  font: inherit;
+  font-size: 11px;
+}
+.photo-strip button.selected {
+  border-color: #55395a;
+}
+.photo-strip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .photo-empty {
   display: flex;
@@ -671,6 +715,7 @@ textarea {
   flex: 1;
 }
 .text-button {
+  min-height: 44px;
   border: 0;
   background: none;
   color: #68436c;
@@ -756,6 +801,17 @@ textarea {
   }
 }
 @media (max-width: 850px) {
+  .measure-shell button {
+    min-height: 44px;
+  }
+
+  .measure-shell input:not([type='checkbox']):not([type='file']),
+  .measure-shell select,
+  .measure-shell textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
   .measure-shell {
     padding: 20px 15px 90px;
   }
@@ -782,8 +838,15 @@ textarea {
     grid-template-columns: repeat(3, 1fr);
   }
   .sticky-save {
-    margin: 22px -18px -18px;
+    position: fixed;
+    z-index: 30;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    margin: 0;
     padding: 12px 18px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    border-radius: 0;
   }
   .storage {
     font-size: 11px;
@@ -794,8 +857,9 @@ textarea {
 }
 @media (max-width: 560px) {
   .measure-header {
-    height: 58px;
+    height: calc(58px + env(safe-area-inset-top));
     padding: 0 15px;
+    padding-top: env(safe-area-inset-top);
   }
   .brand {
     font-size: 16px;
@@ -867,6 +931,7 @@ textarea {
     bottom: 0;
     margin: 0;
     border-radius: 0;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
     box-shadow: 0 -5px 18px #2d1c2d1a;
   }
   .sticky-save span {
@@ -876,6 +941,9 @@ textarea {
   .sticky-save button {
     max-width: 50%;
     min-height: 46px;
+  }
+  .side-tabs button {
+    min-height: 44px;
   }
   .two-cols {
     gap: 8px;
@@ -1016,12 +1084,14 @@ textarea {
   background: #1d1220b8;
   display: grid;
   place-items: center;
-  padding: 20px;
+  padding: max(16px, env(safe-area-inset-top)) 16px
+    max(16px, env(safe-area-inset-bottom));
   overflow-y: auto;
 }
 .guide-card {
   width: min(560px, 100%);
   max-height: min(90vh, 760px);
+  max-height: min(90dvh, 760px);
   overflow-y: auto;
   background: #fff;
   border-radius: 16px;
@@ -1054,7 +1124,7 @@ textarea {
 .guide-steps p {
   margin: 4px 0 0;
   color: #777078;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 .guide-steps strong {

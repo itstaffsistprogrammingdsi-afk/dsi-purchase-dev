@@ -501,16 +501,12 @@ export default class PurchasingCaptureController {
     const sha256 = createHash('sha256')
       .update(await fs.readFile(absolute))
       .digest('hex')
-    const current = await db
-      .from('purchasing_capture_photos')
-      .where('item_id', itemId)
-      .where('side', side)
-      .first()
+    const current = await db.from('purchasing_capture_photos').where('id', id).first()
     const path = `uploads/purchasing-capture/${name}`
     if (current) {
-      if (current.id !== id) {
+      if (current.item_id !== itemId || current.side !== side) {
         await fs.unlink(absolute).catch(() => undefined)
-        return response.conflict({ message: 'Sisi foto sudah menggunakan ID lain', current })
+        return response.conflict({ message: 'ID foto sudah digunakan oleh data lain', current })
       }
       if (current.sha256 === sha256) {
         await fs.unlink(absolute).catch(() => undefined)
@@ -526,7 +522,7 @@ export default class PurchasingCaptureController {
       await db
         .table('purchasing_capture_photos')
         .insert({ id, item_id: itemId, side, path, sha256 })
-    return db.from('purchasing_capture_photos').where('item_id', itemId).where('side', side).first()
+    return db.from('purchasing_capture_photos').where('id', id).first()
   }
 
   async showPhoto({ params, auth, response, bouncer }: HttpContext) {

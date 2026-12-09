@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 
-const useIsMobile = (breakpoint = 768) => {
+const useIsMobile = (breakpoint = 992) => {
   // Default breakpoint for mobile
   const [isMobile, setIsMobile] = useState(false)
 
   useEffect(() => {
     const checkMobile = () => {
-      setIsMobile(window.innerWidth < breakpoint)
+      setIsMobile(document.documentElement.clientWidth < breakpoint)
     }
 
     // Initial check

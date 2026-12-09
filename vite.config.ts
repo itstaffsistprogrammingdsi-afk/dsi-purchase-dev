@@ -7,7 +7,10 @@ export default defineConfig({
   plugins: [
     inertia({ ssr: { enabled: false } }),
     react(),
-    adonisjs({ entrypoints: ['inertia/app.tsx', 'inertia/measure/main.tsx'], reload: ['resources/views/**/*.edge'] }),
+    adonisjs({
+      entrypoints: ['inertia/app.tsx', 'inertia/measure/main.tsx'],
+      reload: ['resources/views/**/*.edge'],
+    }),
   ],
 
   /**
@@ -24,5 +27,6 @@ export default defineConfig({
   },
   build: {
     target: 'chrome80',
+    manifest: 'manifest.json',
   },
 })

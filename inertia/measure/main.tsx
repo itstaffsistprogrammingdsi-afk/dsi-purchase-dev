@@ -124,6 +124,11 @@ function PhotoPreview({ photo }: { photo: CapturePhoto }) {
   return url ? <img src={url} alt={`Foto sisi ${photo.side}`} loading="lazy" /> : null
 }
 
+function PhotoThumbnail({ photo }: { photo: CapturePhoto }) {
+  const url = useObjectUrl(photo.blob, photo.remotePath)
+  return url ? <img src={url} alt="" loading="lazy" /> : <span>Foto</span>
+}
+
 function likelyBlurry(image: HTMLImageElement) {
   try {
     const canvas = document.createElement('canvas')
@@ -246,11 +251,14 @@ function App() {
   const [visitId, setVisitId] = useState<string | null>(null)
   const [itemId, setItemId] = useState<string | null>(null)
   const [side, setSide] = useState<Side>('front')
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null)
   const [online, setOnline] = useState(navigator.onLine)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'incomplete' | 'complete'>('all')
+  const [visibleItemCount, setVisibleItemCount] = useState(50)
+  const listSentinelRef = useRef<HTMLDivElement>(null)
   const [newVisit, setNewVisit] = useState(false)
   const [visitName, setVisitName] = useState('')
   const [newItemName, setNewItemName] = useState('')
@@ -324,7 +332,7 @@ function App() {
           urls.add('/android-chrome-192x192.png')
           urls.add('/android-chrome-512x512.png')
           try {
-            const manifest = await fetch('/assets/.vite/manifest.json').then((response) =>
+            const manifest = await fetch('/assets/manifest.json').then((response) =>
               response.ok ? response.json() : null
             )
             for (const entry of Object.values(manifest ?? {}) as {
@@ -514,6 +522,7 @@ function App() {
     await put('items', item)
     await reload()
     setItemId(item.id)
+    setSelectedPhotoId(null)
     setNewItemName('')
   }
 
@@ -544,6 +553,7 @@ function App() {
     await put('items', copy)
     await reload()
     setItemId(copy.id)
+    setSelectedPhotoId(null)
     setMessage('Barang diduplikat. Ubah nama/warna, lalu foto ulang.')
   }
 
@@ -582,40 +592,22 @@ function App() {
       const compressed = await imageCompression(file, options).catch(() =>
         imageCompression(file, { ...options, useWebWorker: false })
       )
-      const existing = photos.find((photo) => photo.itemId === itemId && photo.side === chosenSide)
       const next: CapturePhoto = {
-        id: existing?.id || newId(),
+        id: newId(),
         ownerId,
         itemId,
         side: chosenSide,
         blob: compressed,
-        version: existing?.version ?? 0,
+        version: 0,
         dirty: true,
         syncState: 'pending',
         updatedAt: Date.now(),
       }
       await put('photos', next)
-      if (existing) {
-        for (const measure of measurements.filter((row) => row.photoId === existing.id)) {
-          await put('measurements', {
-            ...measure,
-            points: null,
-            measuredMm: null,
-            correctedMm: null,
-            quality: 'needs_review',
-            dirty: true,
-            syncState: 'pending',
-            updatedAt: Date.now(),
-          })
-        }
-      }
       await reload()
       setSide(chosenSide)
-      setMessage(
-        existing
-          ? 'Foto diganti. Ukuran dari foto lama perlu diukur ulang.'
-          : 'Foto tersimpan di perangkat. Tanda kartu acuan dan titik ukur pada foto.'
-      )
+      setSelectedPhotoId(next.id)
+      setMessage('Foto tambahan tersimpan di perangkat. Ukuran foto sebelumnya tetap tersimpan.')
     } catch {
       setMessage('Foto tidak dapat disimpan. Periksa ruang penyimpanan atau pilih foto lain.')
     }
@@ -694,19 +686,42 @@ function App() {
       ).filter(Boolean),
     [masters]
   )
+  const currentVisitItems = useMemo(
+    () => items.filter((row) => row.visitId === visitId),
+    [items, visitId]
+  )
+  const itemNumberById = useMemo(
+    () => new Map(currentVisitItems.map((row, index) => [row.id, index + 1])),
+    [currentVisitItems]
+  )
+  const photoCountByItem = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const photo of photos) counts.set(photo.itemId, (counts.get(photo.itemId) ?? 0) + 1)
+    return counts
+  }, [photos])
+  const measurementCountByItem = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const measurement of measurements)
+      counts.set(measurement.itemId, (counts.get(measurement.itemId) ?? 0) + 1)
+    return counts
+  }, [measurements])
+  const measuredItemIds = useMemo(
+    () => new Set(measurements.map((measurement) => measurement.itemId)),
+    [measurements]
+  )
   const visitItems = useMemo(
     () =>
-      items.filter(
+      currentVisitItems.filter(
         (row) =>
-          row.visitId === visitId &&
           row.name.toLowerCase().includes(search.toLowerCase()) &&
           (filter === 'all' ||
             (filter === 'complete'
-              ? measurements.some((measurement) => measurement.itemId === row.id)
-              : !measurements.some((measurement) => measurement.itemId === row.id)))
+              ? measuredItemIds.has(row.id)
+              : !measuredItemIds.has(row.id)))
       ),
-    [items, visitId, search, filter, measurements]
+    [currentVisitItems, search, filter, measuredItemIds]
   )
+  const visibleVisitItems = visitItems.slice(0, visibleItemCount)
   const cleanupCandidates = photos.filter(
     (row) => row.blob && row.syncState === 'synced' && row.remotePath
   )
@@ -715,7 +730,12 @@ function App() {
     0
   )
   const itemPhotos = photos.filter((row) => row.itemId === itemId)
-  const selectedPhoto = itemPhotos.find((row) => row.side === side)
+  const sidePhotos = itemPhotos
+    .filter((row) => row.side === side)
+    .sort((a, b) => a.updatedAt - b.updatedAt)
+  const selectedPhoto =
+    itemPhotos.find((row) => row.id === selectedPhotoId && row.side === side) ??
+    sidePhotos[sidePhotos.length - 1]
   const itemMeasurements = measurements.filter((row) => row.itemId === itemId)
   const pending = [...visits, ...items, ...photos, ...measurements, ...references].filter(
     (row) => row.dirty
@@ -731,6 +751,28 @@ function App() {
       .filter((row) => row.syncState === 'conflict')
       .map((row) => ({ name: 'measurements' as const, row })),
   ]
+
+  useEffect(() => {
+    if (
+      !listSentinelRef.current ||
+      visibleItemCount >= visitItems.length ||
+      typeof IntersectionObserver === 'undefined'
+    )
+      return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting)
+          setVisibleItemCount((count) => Math.min(count + 50, visitItems.length))
+      },
+      { rootMargin: '240px' }
+    )
+    observer.observe(listSentinelRef.current)
+    return () => observer.disconnect()
+  }, [visibleItemCount, visitItems.length])
+
+  useEffect(() => {
+    setVisibleItemCount(50)
+  }, [visitId])
 
   useEffect(() => {
     if (!online) {
@@ -1037,14 +1079,20 @@ function App() {
                 <Search size={16} />
                 <input
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) => {
+                    setSearch(event.target.value)
+                    setVisibleItemCount(50)
+                  }}
                   placeholder="Cari barang"
                 />
               </label>
               <select
                 aria-label="Filter kelengkapan"
                 value={filter}
-                onChange={(event) => setFilter(event.target.value as typeof filter)}
+                onChange={(event) => {
+                  setFilter(event.target.value as typeof filter)
+                  setVisibleItemCount(50)
+                }}
               >
                 <option value="all">Semua barang</option>
                 <option value="incomplete">Belum diukur</option>
@@ -1052,20 +1100,24 @@ function App() {
               </select>
             </div>
             <div className="item-list">
-              {visitItems.map((row) => (
+              {visibleVisitItems.map((row) => (
                 <div className="item-row-wrap" key={row.id}>
-                  <button className="item-row" onClick={() => setItemId(row.id)}>
+                  <button
+                    className="item-row"
+                    onClick={() => {
+                      setItemId(row.id)
+                      setSelectedPhotoId(null)
+                    }}
+                  >
                     <span className="item-number">
-                      {items
-                        .filter((i) => i.visitId === visit.id)
-                        .findIndex((i) => i.id === row.id) + 1}
+                      {itemNumberById.get(row.id)}
                     </span>
                     <span className="item-copy">
                       <strong>{row.name}</strong>
                       <small>
                         {row.variantLabel ? `Varian ${row.variantLabel} · ` : ''}
-                        {photos.filter((photo) => photo.itemId === row.id).length}/6 foto ·{' '}
-                        {measurements.filter((measure) => measure.itemId === row.id).length} ukuran
+                        {photoCountByItem.get(row.id) ?? 0} foto ·{' '}
+                        {measurementCountByItem.get(row.id) ?? 0} ukuran
                       </small>
                     </span>
                     <span className={`badge ${row.syncState}`}>
@@ -1087,6 +1139,18 @@ function App() {
                   </button>
                 </div>
               ))}
+              {visibleVisitItems.length < visitItems.length && (
+                <button
+                  ref={listSentinelRef}
+                  type="button"
+                  className="secondary load-more-items"
+                  onClick={() =>
+                    setVisibleItemCount((count) => Math.min(count + 50, visitItems.length))
+                  }
+                >
+                  Tampilkan {Math.min(50, visitItems.length - visibleVisitItems.length)} barang lagi
+                </button>
+              )}
             </div>
             {!visitItems.length && <div className="empty">Tidak ada barang untuk filter ini.</div>}
           </section>
@@ -1098,7 +1162,7 @@ function App() {
                 <button className="back" onClick={() => setItemId(null)}>
                   <ArrowLeft size={16} /> {visit?.name}
                 </button>
-                <p className="eyebrow">BARANG / {itemPhotos.length} DARI 6 SISI</p>
+                <p className="eyebrow">BARANG / {itemPhotos.length} FOTO</p>
                 <h2>{item.name}</h2>
                 <p>
                   Foto sisi yang diperlukan, lalu ukur pada bidang yang sama dengan kartu acuan.
@@ -1126,13 +1190,44 @@ function App() {
                     <button
                       key={entry.id}
                       className={entry.id === side ? 'selected' : ''}
-                      onClick={() => setSide(entry.id)}
+                      onClick={() => {
+                        setSide(entry.id)
+                        const latestPhoto = itemPhotos
+                          .filter((photo) => photo.side === entry.id)
+                          .sort((a, b) => b.updatedAt - a.updatedAt)[0]
+                        setSelectedPhotoId(latestPhoto?.id ?? null)
+                      }}
                     >
                       {entry.label}
-                      {itemPhotos.some((photo) => photo.side === entry.id) && <Check size={12} />}
+                      {itemPhotos.filter((photo) => photo.side === entry.id).length > 0 && (
+                        <span className="photo-count">
+                          {itemPhotos.filter((photo) => photo.side === entry.id).length}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>
+                {!!itemPhotos.length && (
+                  <div className="photo-strip" aria-label="Foto barang tersimpan">
+                    {itemPhotos
+                      .slice()
+                      .sort((a, b) => b.updatedAt - a.updatedAt)
+                      .map((photo, index) => (
+                        <button
+                          key={photo.id}
+                          type="button"
+                          className={photo.id === selectedPhoto?.id ? 'selected' : ''}
+                          aria-label={`Lihat foto ${sides.find((entry) => entry.id === photo.side)?.label || photo.side}, ${index + 1}`}
+                          onClick={() => {
+                            setSide(photo.side)
+                            setSelectedPhotoId(photo.id)
+                          }}
+                        >
+                          <PhotoThumbnail photo={photo} />
+                        </button>
+                      ))}
+                  </div>
+                )}
                 <div className="photo-area">
                   {selectedPhoto ? (
                     <PhotoPreview photo={selectedPhoto} />
