@@ -46,6 +46,7 @@ import { Guide } from './guidance'
 import { ItemDetails } from './item_fields'
 import { StorageMeter } from './storage_meter'
 import { VisitFields, emptyVisitHeader, type VisitHeader } from './visit_fields'
+import { CameraCapture } from './camera_capture'
 import './measure.css'
 
 const root = document.getElementById('measure-root')!
@@ -1147,12 +1148,13 @@ function App() {
                     </div>
                   )}
                 </div>
-                <div className="photo-actions">
-                  <label className="primary upload">
-                    <Camera size={16} /> Ambil foto
-                    <input
-                      type="file"
-                      accept="image/*"
+                 <div className="photo-actions">
+                   <CameraCapture onCapture={(file) => savePhoto(file, side)} onMessage={setMessage} />
+                   <label className="secondary upload camera-fallback">
+                     <Camera size={16} /> Kamera perangkat
+                     <input
+                       type="file"
+                       accept="image/*"
                       capture="environment"
                       onChange={(event) => {
                         const file = event.target.files?.[0]

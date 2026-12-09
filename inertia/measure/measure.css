@@ -506,8 +506,49 @@ textarea {
 }
 .photo-actions {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
+}
+.camera-capture {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.camera-live {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 520px);
+  padding: 10px;
+  border: 1px solid #d8cbd9;
+  border-radius: 12px;
+  background: #2a202b;
+}
+.camera-live video {
+  display: block;
+  width: 100%;
+  max-height: min(55vh, 520px);
+  object-fit: contain;
+  border-radius: 8px;
+  background: #120e13;
+}
+.camera-live-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.camera-fallback-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #777078;
+  font-size: 12px;
+}
+.camera-fallback {
+  flex: 0 0 auto;
 }
 .upload {
   position: relative;
