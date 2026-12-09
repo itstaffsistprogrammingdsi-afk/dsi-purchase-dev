@@ -468,6 +468,19 @@ body {
     font-size: 16px !important;
   }
 
+  .ant-select-input {
+    font-size: 16px !important;
+  }
+
+  .ant-modal .ant-modal-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ant-input-number-handler-wrap {
+    display: none;
+  }
+
   .ant-menu-item {
     min-height: 44px;
     line-height: 44px !important;
