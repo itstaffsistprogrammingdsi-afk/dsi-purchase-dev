@@ -47,6 +47,7 @@ import { ItemDetails } from './item_fields'
 import { StorageMeter } from './storage_meter'
 import { VisitFields, emptyVisitHeader, type VisitHeader } from './visit_fields'
 import { CameraCapture } from './camera_capture'
+import { findLinkedVisit } from './measurement_context'
 import './measure.css'
 
 const root = document.getElementById('measure-root')!
@@ -193,6 +194,7 @@ function newVisitDefaults(): Visit {
     version: 0,
     dirty: false,
     syncState: 'local',
+    purchaseId: null,
     updatedAt: 0,
   }
 }
@@ -414,7 +416,7 @@ function App() {
     const prepare = async () => {
       const rows = await all<Visit>('visits', ownerId)
       const visitName = purchaseNumber ? `Ukur ${purchaseNumber}` : 'Ukur pembelian'
-      const existing = rows.find((row) => row.name === visitName)
+       const existing = findLinkedVisit(rows, linkedPurchaseId)
       if (existing) {
         if (!cancelled) setVisitId(existing.id)
         return
@@ -424,6 +426,7 @@ function App() {
         id: newId(),
         ownerId,
         name: visitName,
+        purchaseId: linkedPurchaseId,
         supplierName: purchaseSupplierName,
         supplierAddress: purchaseHeader.supplierAddress,
         supplierCity: purchaseHeader.supplierCity,
@@ -721,6 +724,7 @@ function App() {
   const pending = [...visits, ...items, ...photos, ...measurements, ...references].filter(
     (row) => row.dirty
   ).length
+  const visitItemCount = visit ? items.filter((row) => row.visitId === visit.id).length : 0
   const conflicts = [
     ...visits
       .filter((row) => row.syncState === 'conflict')
@@ -782,10 +786,12 @@ function App() {
         <div className="embedded-bar">
           <div>
             <strong>Ukur untuk {purchaseNumber || 'pembelian ini'}</strong>
-            <small>Barang otomatis tertaut ke pembelian ini.</small>
+             <small>
+               {visitItemCount} barang · {pending ? `${pending} perubahan belum tersinkron` : 'Semua tersinkron'}
+             </small>
           </div>
           <div className="embedded-actions">
-            <span className={`connection ${online ? 'on' : ''}`}>
+                   <span className={`connection embedded-connection ${online ? 'on' : ''}`}>
               {online ? <Wifi size={15} /> : <CloudOff size={15} />}
               {online ? 'Online' : 'Offline'}
             </span>

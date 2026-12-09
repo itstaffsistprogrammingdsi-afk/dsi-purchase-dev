@@ -13,6 +13,7 @@ export type Visit = {
   supplierPhone: string
   supplierCity: string
   purchaseBatchId: string | null
+  purchaseId: string | null
   batchNumber: string
   supplierInvoiceNumber: string
   invoiceDate: string

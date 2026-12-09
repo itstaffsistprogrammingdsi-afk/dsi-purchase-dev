@@ -31,6 +31,7 @@ export function visitFromServer(ownerId: string, row: ServerRow): Visit {
     supplierPhone: str(row.supplier_phone),
     supplierCity: str(row.supplier_city),
     purchaseBatchId: (row.purchase_batch_id as string | null) ?? null,
+    purchaseId: (row.supplier_purchase_id as string | null) ?? null,
     batchNumber: str(row.batch_number),
     supplierInvoiceNumber: str(row.supplier_invoice_number),
     invoiceDate: str(row.invoice_date).slice(0, 10),

@@ -1,10 +1,10 @@
 import { test } from '@japa/runner'
 // @ts-ignore Frontend project emits this module at build time; Japa loads its source directly.
-import { cameraConstraints, stopCameraTracks } from '../../inertia/measure/camera_capture_utils.js'
+import * as cameraCapture from '../../inertia/measure/camera_capture_utils.js'
 
 test.group('Purchasing camera capture', () => {
   test('requests the rear-facing camera without audio', ({ assert }) => {
-    assert.deepEqual(cameraConstraints(), {
+    assert.deepEqual(cameraCapture.cameraConstraints(), {
       video: { facingMode: { ideal: 'environment' } },
       audio: false,
     })
@@ -16,9 +16,19 @@ test.group('Purchasing camera capture', () => {
       getTracks: () => [{ stop: () => stopped++ }, { stop: () => stopped++ }],
     } as unknown as MediaStream
 
-    stopCameraTracks(stream)
-    stopCameraTracks(null)
+    cameraCapture.stopCameraTracks(stream)
+    cameraCapture.stopCameraTracks(null)
 
     assert.equal(stopped, 2)
+  })
+
+  test('stops a stream that resolves after the camera component is inactive', ({ assert }) => {
+    let stopped = 0
+    const stream = {
+      getTracks: () => [{ stop: () => stopped++ }],
+    } as unknown as MediaStream
+
+    assert.isNull(cameraCapture.adoptCameraStream(stream, false))
+    assert.equal(stopped, 1)
   })
 })

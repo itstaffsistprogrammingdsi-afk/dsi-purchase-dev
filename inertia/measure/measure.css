@@ -1197,7 +1197,7 @@ textarea {
     gap: 6px;
   }
   .embedded-actions .connection {
-    display: none;
+    display: inline-flex;
   }
 }
 

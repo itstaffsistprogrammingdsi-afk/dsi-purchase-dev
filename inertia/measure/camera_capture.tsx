@@ -1,6 +1,6 @@
 import { Camera, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { cameraConstraints, stopCameraTracks } from './camera_capture_utils'
+import { adoptCameraStream, cameraConstraints, stopCameraTracks } from './camera_capture_utils'
 
 type Props = {
   onCapture: (file: File) => void
@@ -14,6 +14,7 @@ export function CameraCapture({ onCapture, onMessage, disabled = false }: Props)
   const [open, setOpen] = useState(false)
   const [starting, setStarting] = useState(false)
   const [unsupported, setUnsupported] = useState(false)
+  const mountedRef = useRef(true)
 
   const closeCamera = useCallback(() => {
     stopCameraTracks(streamRef.current)
@@ -23,7 +24,13 @@ export function CameraCapture({ onCapture, onMessage, disabled = false }: Props)
     setStarting(false)
   }, [])
 
-  useEffect(() => closeCamera, [closeCamera])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      closeCamera()
+    }
+  }, [closeCamera])
 
   async function startCamera() {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -35,14 +42,18 @@ export function CameraCapture({ onCapture, onMessage, disabled = false }: Props)
     setStarting(true)
     try {
       const stream = await navigator.mediaDevices.getUserMedia(cameraConstraints())
-      streamRef.current = stream
+      const activeStream = adoptCameraStream(stream, mountedRef.current)
+      if (!activeStream) return
+      streamRef.current = activeStream
       if (videoRef.current) {
-        videoRef.current.srcObject = stream
+        videoRef.current.srcObject = activeStream
         await videoRef.current.play()
       }
       setUnsupported(false)
       setOpen(true)
     } catch {
+      stopCameraTracks(streamRef.current)
+      streamRef.current = null
       setUnsupported(true)
       onMessage('Akses kamera tidak tersedia. Gunakan kamera perangkat di bawah.')
     } finally {
