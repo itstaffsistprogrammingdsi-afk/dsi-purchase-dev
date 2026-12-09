@@ -988,7 +988,7 @@ function App() {
               <div className="purchase-link-summary">
                 <strong>Terhubung ke pembelian {purchaseNumber || 'ini'}</strong>
                 <small>
-                  Header pembelian diisi dari halaman Pembelian AI. Di sini cukup foto dan ukur
+                   Header pembelian diisi dari halaman Pembelian. Di sini cukup foto dan ukur
                   barang; detail lain tidak perlu diisi ulang.
                 </small>
               </div>
