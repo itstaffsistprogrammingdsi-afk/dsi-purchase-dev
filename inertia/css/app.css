@@ -472,6 +472,11 @@ body {
     font-size: 16px !important;
   }
 
+  .ant-select {
+    min-height: 44px;
+    align-items: center;
+  }
+
   .ant-modal .ant-modal-close {
     width: 44px;
     height: 44px;
