@@ -1,7 +1,6 @@
 import { Purchase } from '#types/model.type'
 import { PaginatedResponse } from '#types/lucid.type'
 import { router, usePage } from '@inertiajs/react'
-import { Link } from '@adonisjs/inertia/react'
 import {
   Button,
   Col,
@@ -15,6 +14,9 @@ import {
   Tag,
   theme,
 } from 'antd'
+// This app has no Tuyau client/provider, so use Inertia's regular href-based Link.
+// eslint-disable-next-line @adonisjs/prefer-adonisjs-inertia-link
+import { Link } from '@inertiajs/react'
 import { RotateCcw, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo } from 'react'
 

@@ -14,8 +14,9 @@ import {
 import SideMenu from '~/components/layout/side_menu'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '~/helpers/query_client'
-import { router, usePage } from '@inertiajs/react'
-import { Link } from '@adonisjs/inertia/react'
+// This app has no Tuyau client/provider, so use Inertia's regular href-based Link.
+// eslint-disable-next-line @adonisjs/prefer-adonisjs-inertia-link
+import { Link, router, usePage } from '@inertiajs/react'
 import type { SharedProps } from '@adonisjs/inertia/types'
 import useIsMobile from '~/hooks/use_is_mobile'
 import { MessageProvider } from '~/context/message_provider'
