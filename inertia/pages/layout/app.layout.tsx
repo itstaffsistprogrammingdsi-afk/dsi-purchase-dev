@@ -114,7 +114,7 @@ export function AppLayout({ children }: Props) {
                 <Drawer
                   title="Menu"
                   placement="left"
-                  width={288}
+                  size={288}
                   open={!collapsed}
                   onClose={() => setCollapsed(true)}
                   styles={{ body: { padding: 0 } }}
