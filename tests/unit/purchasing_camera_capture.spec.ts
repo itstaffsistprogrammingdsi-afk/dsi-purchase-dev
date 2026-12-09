@@ -13,10 +13,7 @@ test.group('Purchasing camera capture', () => {
   test('stops every active track and accepts an absent stream', ({ assert }) => {
     let stopped = 0
     const stream = {
-      getTracks: () => [
-        { stop: () => stopped++ },
-        { stop: () => stopped++ },
-      ],
+      getTracks: () => [{ stop: () => stopped++ }, { stop: () => stopped++ }],
     } as unknown as MediaStream
 
     stopCameraTracks(stream)
