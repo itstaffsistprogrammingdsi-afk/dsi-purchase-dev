@@ -795,7 +795,7 @@ function App() {
           </div>
         </div>
       )}
-      <header className="measure-header">
+      {!embedded && <header className="measure-header">
         <a className="brand" href="/purchase-ai/list">
           <span className="brand-mark">
             <Ruler size={18} />
@@ -813,7 +813,7 @@ function App() {
             {online ? 'Online' : 'Offline'}
           </span>
         </div>
-      </header>
+      </header>}
       <main className="measure-shell">
         <div className="measure-title">
           <div>

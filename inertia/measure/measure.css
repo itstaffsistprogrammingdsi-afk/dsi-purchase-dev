@@ -1292,7 +1292,9 @@ textarea {
   display: none;
 }
 .measure-app.embedded .measure-shell {
+  min-height: 100%;
   padding-top: 14px;
+  padding-bottom: max(42px, env(safe-area-inset-bottom));
 }
 
 .three-cols {

@@ -39,13 +39,14 @@ export function MeasureCaptureModal({ open, purchase, onClose, onDone }: Props) 
 
   return (
     <Modal
+      className="measure-capture-modal"
       title="Ukur barang"
       open={open}
       onCancel={onClose}
       footer={null}
       width="min(1180px, 96vw)"
       destroyOnHidden
-      styles={{ body: { padding: 0 } }}
+      styles={{ body: { padding: 0 }, content: { padding: 0, overflow: 'hidden' } }}
     >
       <iframe
         src={`/purchasing/ukur?${params.toString()}`}
